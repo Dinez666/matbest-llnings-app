@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <Container version="2">
   <Name>Matbestallning</Name>
-  <Repository>ghcr.io/dinez666/matbest-llnings-app:latest</Repository>
-  <Registry>https://github.com/Dinez666/matbest-llnings-app/pkgs/container/matbest-llnings-app</Registry>
+  <Repository>ghcr.io/dinez666/matbestallning-app:latest</Repository>
+  <Registry>https://github.com/Dinez666/matbest-llnings-app/pkgs/container/matbestallning-app</Registry>
   <Network>bridge</Network>
   <Shell>bash</Shell>
   <Privileged>false</Privileged>

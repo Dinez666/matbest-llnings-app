@@ -41,9 +41,9 @@ Kommandona körs i Unraids terminal, knappen `>_` uppe till höger.
 **1. Hämta mallen.** Den följer med appen.
 
 ```sh
-docker pull ghcr.io/dinez666/matbest-llnings-app &&
+docker pull ghcr.io/dinez666/matbestallning-app &&
 mkdir -p /boot/config/plugins/dockerMan/templates-user &&
-docker run --rm ghcr.io/dinez666/matbest-llnings-app cat unraid.xml \
+docker run --rm ghcr.io/dinez666/matbestallning-app cat unraid.xml \
   > /boot/config/plugins/dockerMan/templates-user/my-Matbestallning.xml
 ```
 

@@ -11,7 +11,7 @@ ruff check .
 
 GitHub kör samma sak vid varje ändring, letar efter kända sårbarheter i
 beroendena och ser att containern går att bygga och starta. Går allt igenom i
-`main` läggs containern upp på `ghcr.io/dinez666/matbest-llnings-app`, där Unraid
+`main` läggs containern upp på `ghcr.io/dinez666/matbestallning-app`, där Unraid
 hämtar den.
 
 | Var | Vad |

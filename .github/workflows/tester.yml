@@ -51,7 +51,7 @@ jobs:
       contents: read
       packages: write
     env:
-      IMAGE: ghcr.io/dinez666/matbest-llnings-app:latest
+      IMAGE: ghcr.io/dinez666/matbestallning-app:latest
       TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v7

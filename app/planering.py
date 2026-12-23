@@ -16,6 +16,7 @@ OFFER_LIMIT = {"ollama": 80}
 DEFAULT_OFFER_LIMIT = 250
 PRICE_LIMIT = 150
 MAX_BOXES = 12  # Matlådor per rätt.
+MAX_DAYS = 14  # Dagar per plan. Fler ger många anrop till AI:n och priser som hinner bli gamla.
 DAYS = ("Måndag", "Tisdag", "Onsdag", "Torsdag", "Fredag", "Lördag", "Söndag")
 UNITS = ("g", "ml", "st")
 FILLER = {"med", "och", "i", "på", "till", "en", "ett", "klassisk", "enkel", "krämig", "snabb", "hemlagad"}
@@ -75,14 +76,32 @@ def schema(slots, equipment):
         steg=array(text))))
 
 
-def slots_for(settings):
-    return [f"{day}-{meal}" for day in range(1, settings["days"] + 1) for meal in MEALS if meal in settings["meals"]]
+def slots_for(settings, days, boxed=(), boxes=0):
+    """Platserna att fylla, och hur många matlådor som läggs på var och en.
+
+    days och boxed är dagarnas nummer i planen. Räcker matlådorna till hela familjen planeras ingen lunch dagen efter.
+    """
+    slots, matlador, covered = [], {}, None
+    for day in days:
+        for meal in MEALS:
+            if meal not in settings["meals"] or (meal == "lunch" and day == covered):
+                continue
+            slot = f"{day}-{meal}"
+            slots.append(slot)
+            if boxes and day in boxed and meal == box_meal(settings):
+                matlador[slot] = boxes
+                if boxes >= settings["adults"] + settings["children"]:
+                    covered = day + 1
+    return slots, matlador
+
+
+def day_label(when):
+    return f"{DAYS[when.weekday()]} {when.day}/{when.month}"
 
 
 def slot_label(plan, slot):
     day, meal = slot.split("-")
-    when = date.fromisoformat(plan["start"]) + timedelta(days=int(day) - 1)
-    return f"{DAYS[when.weekday()]} {when.day}/{when.month}", MEALS[meal]
+    return day_label(date.fromisoformat(plan["start"]) + timedelta(days=int(day) - 1)), MEALS[meal]
 
 
 def box_meal(settings):

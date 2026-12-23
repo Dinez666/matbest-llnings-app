@@ -8,7 +8,7 @@ from urllib.parse import quote
 
 import httpx
 
-from .kalender import plan_days
+from .kalender import plan_dates
 
 ENTRY_TYPES = {"frukost": "breakfast", "lunch": "lunch", "middag": "dinner"}
 
@@ -121,7 +121,7 @@ class Mealie:
         """
         group = self._call("GET", "/users/self").get("groupSlug") or "home"
         start = date.fromisoformat(plan["start"])
-        dates = {(start + timedelta(days=n)).isoformat() for n in range(plan_days(plan))}
+        dates = plan_dates(plan)
         recipes, links = [], {}
         for number, dish in enumerate(plan["ratter"], 1):
             progress(f"Skickar recept till Mealie, {number} av {len(plan['ratter'])}")

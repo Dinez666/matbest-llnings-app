@@ -79,16 +79,19 @@ class Veckan:
     def _remember(self, history, dishes):
         self.lager.set("historik", (history + [d["titel"] for d in dishes])[-HISTORY:])
 
-    def make(self, settings, store, start, wish, sources, boxes):
+    def make(self, settings, store, dates, wish, sources, boxed=(), boxes=0):
+        """dates är dagarna som ska planeras. boxed är de av dem som ska ge matlådor till dagen efter."""
         rows, _, error = self.t.prices.offers(store["key"])
         if rows is None:
             raise PrimatError(error)
         history = self.lager.value("historik", [])
         favorites = [f["titel"] for f in self.lager.favorites()][:20]
-        slots, meal = planering.slots_for(settings), planering.box_meal(settings)
-        settings = {**settings, "matlador": {slot: boxes for slot in slots if slot.split("-")[1] == meal}}
+        start = min(dates)
+        days, boxed = ([(day - start).days + 1 for day in sorted(chosen)] for chosen in (dates, boxed))
+        slots, matlador = planering.slots_for(settings, days, boxed, boxes)
+        settings = {**settings, "matlador": matlador}
         dishes = self._suggest(settings, store, slots, rows, history, favorites, wish, sources)
-        self.lager.set("plan", {"id": uuid.uuid4().hex, "start": start.isoformat(), "dagar": settings["days"],
+        self.lager.set("plan", {"id": uuid.uuid4().hex, "start": start.isoformat(), "dagar": days,
                                 "kallor": sources, "onskemal": wish, "godkand": False, "ratter": dishes})
         self._remember(history, dishes)
 

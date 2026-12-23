@@ -1,10 +1,12 @@
 """Matlådor, skafferiet och förslagen att köpa extra på kampanj."""
 
+from datetime import timedelta
+
 import pytest
 
 from app import inkop, planering
 from app.skafferi import Skafferi, identify, is_durable
-from tests.conftest import LATER, PRODUCTS, dish, ingredient, product, wait
+from tests.conftest import LATER, PRODUCTS, START, dish, ingredient, product, wait
 from tests.test_mat import plan, prepare
 
 
@@ -55,7 +57,7 @@ def test_amounts_are_scaled(text, factor, result):
 
 def test_lunchboxes_add_portions(client, app, lager, fake_ai):
     prepare(client, meals=["lunch", "middag"])
-    assert plan(client, app, matlador="2") == ""
+    assert plan(client, app, matlador="2", lada=[str(START), str(START + timedelta(days=1))]) == ""
     boxes = {d["plats"]: (d["portioner"], d["matlador"]) for d in lager.value("plan")["ratter"]}
     assert boxes == {"1-lunch": (3, 0), "1-middag": (5, 2), "2-lunch": (3, 0), "2-middag": (5, 2)}
     assert "1-middag: 5" in fake_ai.prompts[0] and "räcka till matlådor" in fake_ai.prompts[0]

@@ -51,13 +51,14 @@
     </ul>
   </section>
   {% endif %}
-  {% for day, dishes in days %}
+  {% for day, meals in days %}
   <section>
     <h2>{{ day }}</h2>
     <ul class="varor">
-      {% for meal, dish in dishes %}
-      <li><div><a class="ratt" href="/ratt/{{ dish.plats }}">{{ dish.titel }}</a><span class="hjalp">{{ meal }} · {{ dish.minuter }} min{% if dish.matlador %} · {{ dish.matlador }} {{ "matlåda" if dish.matlador == 1 else "matlådor" }}{% endif %}{% if dish.kalla %} · {{ dish.kalla.sajt }}{% elif plan.kallor and plan.kallor != ["ai"] %} · AI{% endif %}</span></div>
-        {% if can_pick %}<label class="valj"><input type="checkbox" form="valda" name="plats" value="{{ dish.plats }}" aria-label="Välj bort {{ dish.titel }}"></label>{% endif %}</li>
+      {% for e in meals %}{% set dish = e.ratt %}
+      {% if e.lada %}<li><div><div>Matlåda: {{ dish.titel }}</div><span class="hjalp">Lunch · {{ dish.matlador }} {{ "matlåda" if dish.matlador == 1 else "matlådor" }} från dagen före</span></div></li>
+      {% else %}<li><div><a class="ratt" href="/ratt/{{ dish.plats }}">{{ dish.titel }}</a><span class="hjalp">{{ MEALS[e.maltid] }} · {{ dish.minuter }} min{% if dish.matlador %} · {{ dish.matlador }} {{ "matlåda" if dish.matlador == 1 else "matlådor" }}{% endif %}{% if dish.kalla %} · {{ dish.kalla.sajt }}{% elif plan.kallor and plan.kallor != ["ai"] %} · AI{% endif %}</span></div>
+        {% if can_pick %}<label class="valj"><input type="checkbox" form="valda" name="plats" value="{{ dish.plats }}" aria-label="Välj bort {{ dish.titel }}"></label>{% endif %}</li>{% endif %}
       {% endfor %}
     </ul>
   </section>
@@ -73,16 +74,45 @@
     {% if breaks or unknown %}<p class="hjalp">Inköpslistan kan skapas när punkterna ovan är lösta.</p>
     {% else %}<form method="post" action="/veckoplan/godkann"><button type="submit">Godkänn och skapa inköpslista</button></form>{% endif %}
   {% elif not job.running %}<p class="hjalp">Planen är ett förslag tills en administratör har godkänt den.</p>{% endif %}
-{% elif ready and not is_admin and not job.running %}<p>Ingen vecka är planerad än.</p>{% endif %}
+{% elif ready and not is_admin and not others and not job.running %}<p>Ingen vecka är planerad än.</p>{% endif %}
+
+{% if others %}
+<details class="ny"{% if not plan %} open{% endif %}>
+  <summary>Redan planerat</summary>
+  <ul class="varor">
+    {% for day, meals in others %}{% for e in meals %}
+    <li><div>{% if e.lada %}<div>Matlåda: {{ e.ratt.titel }}</div>{% else %}<a class="ratt" href="/maltid/{{ e.datum }}/{{ e.maltid }}">{{ e.ratt.titel }}</a>{% endif %}<span class="hjalp">{{ day }} · {{ MEALS[e.maltid] }}</span></div></li>
+    {% endfor %}{% endfor %}
+  </ul>
+</details>
+{% endif %}
 
 {% if is_admin and ready and not job.running %}
 <details {% if not plan %}open{% endif %} class="ny">
-  <summary>{{ "Planera en ny vecka" if plan else "Planera veckan" }}</summary>
-  <form method="post" action="/veckoplan" class="falt">
-    <label>Första dagen <input type="date" name="start" value="{{ tomorrow }}" min="{{ today }}" required></label>
+  <summary>{{ "Planera fler dagar" if plan or others else "Planera veckan" }}</summary>
+  <form method="post" action="/veckoplan" class="falt" id="planera" data-max="{{ MAX_DAYS }}">
+    <fieldset>
+      <legend>Vilka dagar ska planeras?</legend>
+      <div class="kalender">
+        {% for name in ("Mån", "Tis", "Ons", "Tors", "Fre", "Lör", "Sön") %}<span class="veckodag" aria-hidden="true">{{ name }}</span>{% endfor %}
+        {% for day in dates %}
+        <label{% if day == today %} class="idag"{% endif %}><input type="checkbox" name="dag" value="{{ day }}" aria-label="{{ day_label(day) }}{% if day | string in planned %}, har redan mat{% endif %}" {% if day in picked %}checked{% endif %} {% if day < today %}disabled{% endif %}><span>{{ day.day }}<small>{% if day.day == 1 or loop.first %}{{ ("jan", "feb", "mars", "apr", "maj", "juni", "juli", "aug", "sep", "okt", "nov", "dec")[day.month - 1] }}{% endif %}</small>{% if day | string in planned %}<i></i>{% endif %}</span></label>
+        {% endfor %}
+      </div>
+      <p class="hjalp">Välj upp till {{ MAX_DAYS }} dagar, även med uppehåll emellan.{% if planned %} En prick betyder att dagen redan har mat. Väljer ni den ändå byts maten ut när ni godkänner.{% endif %}</p>
+    </fieldset>
     <label>Önskemål <input type="text" name="onskemal" maxlength="300" placeholder="fredagsmys, gärna soppa en dag" autocomplete="off"></label>
-    {% if box_meal %}<label>Matlådor <select name="matlador">{% for n in range(MAX_BOXES + 1) %}<option value="{{ n }}" {% if n == boxes %}selected{% endif %}>{{ n or "Inga" }}</option>{% endfor %}</select></label>
-    <p class="hjalp">Så många extra portioner läggs på varje {{ box_meal }}. Det går att ändra per rätt sedan.</p>{% endif %}
+    {% if box_meal %}
+    {% set family = settings.adults + settings.children %}
+    <fieldset id="lador">
+      <legend>Vilka dagar ska {{ box_meal }}en också ge matlåda till lunchen dagen efter?</legend>
+      <div class="val">
+        {% for day in dates if day >= today %}<label><input type="checkbox" name="lada" value="{{ day }}" {% if boxes %}checked{% endif %}><span>{{ day_label(day) }}</span></label>{% endfor %}
+      </div>
+    </fieldset>
+    <label id="antal">Matlådor per {{ box_meal }} <select name="matlador">{% for n in range(1, MAX_BOXES + 1) %}<option value="{{ n }}" {% if n == (boxes or [family, MAX_BOXES] | min) %}selected{% endif %}>{{ n }}</option>{% endfor %}</select></label>
+    {% if "lunch" in settings.meals %}<p class="hjalp">Med minst {{ family }} matlådor får alla i familjen, och då planeras ingen annan lunch dagen efter.</p>{% endif %}
+    {% endif %}
     <fieldset>
       <legend>Varifrån ska recepten komma?</legend>
       <div class="val">
@@ -92,8 +122,9 @@
       <p class="hjalp">Välj en eller flera. Finns inget recept som passar allergier och köksutrustning skapar AI:n ett i stället.</p>
     </fieldset>
     <button type="submit">Föreslå måltider</button>
-    <p class="hjalp">{{ settings.days }} {{ "dag" if settings.days == 1 else "dagar" }}, {{ settings.meals | length * settings.days }} måltider. Det tar några minuter.{% if plan %} Den nuvarande planen ersätts.{% endif %}</p>
+    <p class="hjalp"><span id="valda-dagar"></span>Det tar några minuter.{% if plan and not plan.godkand %} Förslaget ovan ersätts.{% elif plan %} Godkända dagar ligger kvar under Redan planerat, men inköpslistan byts ut när ni godkänner de nya dagarna. Handla därför klart först.{% endif %}</p>
   </form>
 </details>
+<script src="/static/planera.js?v={{ STATIC }}" defer></script>
 {% endif %}
 {% endblock %}

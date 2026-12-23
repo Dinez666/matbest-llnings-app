@@ -5,10 +5,27 @@ from datetime import date, datetime, timedelta
 from fastapi import Form, HTTPException, Request
 
 from .. import planering
-from ..planering import MAX_BOXES
+from ..installningar import MEALS
+from ..kalender import plan_dates, plan_entries, with_boxes
+from ..planering import MAX_BOXES, MAX_DAYS
 from ..recept import SITES
 from ..tid import SWEDEN
 from .gemensamt import ADMIN, go
+
+WEEKS = 5  # Så många veckor visar kalendern, med den här veckan först.
+
+
+def bookable(today):
+    """Datumen i kalendern: hela veckor, från måndagen den här veckan."""
+    monday = today - timedelta(days=today.weekday())
+    return [monday + timedelta(days=n) for n in range(7 * WEEKS)]
+
+
+def by_date(entries):
+    days = {}
+    for entry in entries:
+        days.setdefault(entry["datum"], []).append(entry)
+    return [(planering.day_label(date.fromisoformat(day)), found) for day, found in days.items()]
 
 
 def routes(app, t, page):
@@ -30,36 +47,38 @@ def routes(app, t, page):
     @app.get("/")
     def show_week(request: Request):
         settings, plan = t.family(), week.plan()
-        days, breaks, unknown = [], [], []
+        breaks, unknown = [], []
+        today, saved = datetime.now(SWEDEN).date(), t.calendar.entries()
         if plan and settings:
             breaks, unknown = week.problems(plan, settings)
-            for dish in plan["ratter"]:
-                day, meal = planering.slot_label(plan, dish["plats"])
-                if not days or days[-1][0] != day:
-                    days.append((day, []))
-                days[-1][1].append((meal, dish))
-        today = datetime.now(SWEDEN).date()
-        return page(request, "vecka.html", settings=settings, store=t.store(), ai=t.ai.config(), plan=plan, days=days,
-                    breaks=breaks, unknown=unknown, primat_ready=bool(t.primat.key), today=today.isoformat(),
-                    tomorrow=(today + timedelta(days=1)).isoformat(), eaten=week.unrated(),
-                    sources=lager.value("receptkallor", ["ai"]), SITES=SITES,
+        dates, plan_id = (plan_dates(plan), plan["id"]) if plan else (set(), None)
+        others = [e for e in saved if e["datum"] not in dates and (not plan or e.get("plan") != plan_id)]
+        meals = with_boxes([*others, *(plan_entries(plan) if plan else [])])
+        mine = [e for e in meals if plan and (e["datum"] in dates or e.get("plan") == plan_id)]
+        planned = {e["datum"] for e in saved}
+        free = [day for day in bookable(today) if day > today and day.isoformat() not in planned]
+        return page(request, "vecka.html", settings=settings, store=t.store(), ai=t.ai.config(), plan=plan, days=by_date(mine),
+                    others=by_date(e for e in meals if e not in mine and e["datum"] >= today.isoformat()),
+                    breaks=breaks, unknown=unknown, primat_ready=bool(t.primat.key), today=today, eaten=week.unrated(),
+                    sources=lager.value("receptkallor", ["ai"]), SITES=SITES, dates=bookable(today), planned=planned,
+                    picked=free[:settings["days"]] if settings else [], day_label=planering.day_label, MAX_DAYS=MAX_DAYS,
                     boxes=lager.value("matlador", 0), box_meal=planering.box_meal(settings), MAX_BOXES=MAX_BOXES)
 
     @app.post("/veckoplan", dependencies=ADMIN)
-    def create_plan(start: str = Form(""), onskemal: str = Form(""), kalla: list[str] = Form([]),
-                    matlador: int = Form(0, ge=0, le=MAX_BOXES)):
+    def create_plan(dag: list[date] = Form([]), lada: list[date] = Form([]), onskemal: str = Form(""),
+                    kalla: list[str] = Form([]), matlador: int = Form(0, ge=0, le=MAX_BOXES)):
         settings, store = t.family(), t.store()
         if not settings or not store:
             return go("/")
-        try:
-            first = date.fromisoformat(start)
-        except ValueError:
-            raise HTTPException(422) from None
+        today, dates = datetime.now(SWEDEN).date(), set(dag)
+        if not 1 <= len(dates) <= MAX_DAYS or min(dates) < today or max(dates) > bookable(today)[-1]:
+            raise HTTPException(422)
+        boxed = dates & set(lada) if matlador else set()
         sources = [source for source in ("ai", *SITES) if source in kalla] or ["ai"]
         lager.set("receptkallor", sources)
-        lager.set("matlador", matlador)
-        job.start("Hämtar erbjudanden", week.make, settings, store, first, " ".join(onskemal.split())[:300],
-                  sources, matlador)
+        lager.set("matlador", matlador if boxed else 0)
+        job.start("Hämtar erbjudanden", week.make, settings, store, dates, " ".join(onskemal.split())[:300],
+                  sources, boxed, matlador)
         return go("/")
 
     @app.post("/veckoplan/valda", dependencies=ADMIN)
@@ -104,6 +123,16 @@ def routes(app, t, page):
                     MAX_BOXES=MAX_BOXES, favorite=dish["titel"] in {f["titel"] for f in favorites},
                     others=[f for f in favorites if f["titel"] not in planned and not planering.rule_breaks(f, settings)],
                     breaks=planering.rule_breaks(dish, settings))
+
+    @app.get("/maltid/{day}/{meal}")
+    def show_planned_dish(request: Request, day: date, meal: str):
+        """En godkänd rätt från en annan plan än den som visas under Veckan."""
+        entry = next((e for e in t.calendar.entries() if (e["datum"], e["maltid"]) == (day.isoformat(), meal)), None)
+        if not entry:
+            raise HTTPException(404)
+        settings = t.family()
+        return page(request, "ratt.html", dish=entry["ratt"], label=f"{planering.day_label(day)} · {MEALS[meal]}", slot=None,
+                    breaks=planering.rule_breaks(entry["ratt"], settings) if settings else [])
 
     @app.post("/ratt/{slot}/byt", dependencies=ADMIN)
     def change_dish(slot: str, favorit: int = Form(0)):

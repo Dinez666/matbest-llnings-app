@@ -4,6 +4,7 @@
 
 /* Grunden */
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 body { margin: 0; background: var(--surface); color: var(--on-surface); font: 1rem/1.5 Roboto, system-ui, sans-serif; letter-spacing: .01em; padding-bottom: calc(6rem + env(safe-area-inset-bottom)); }
 main { max-width: 42rem; margin: 0 auto; padding: 1.25rem 1rem; }
 h1 { font-size: 1.75rem; font-weight: 400; line-height: 1.3; letter-spacing: 0; margin: .25rem 0 1rem; overflow-wrap: anywhere; }
@@ -53,6 +54,7 @@ dl { display: grid; grid-template-columns: auto 1fr; gap: .5rem 1rem; margin: 0;
 /* Knappar */
 button, .knapp { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; flex-shrink: 0; min-height: 2.75rem; padding: .5rem 1.5rem; border: 0; border-radius: 1.375rem; background: var(--primary); color: var(--on-primary); font: 500 .875rem/1.25rem Roboto, system-ui, sans-serif; letter-spacing: .01em; text-decoration: none; cursor: pointer; transition: background-color .2s; }
 button:hover, .knapp:hover { background: color-mix(in srgb, var(--primary) 90%, var(--on-primary)); }
+button:disabled { opacity: .38; cursor: default; }
 button .ikon, .knapp .ikon { width: 1.125rem; height: 1.125rem; margin-left: -.5rem; }
 button.svag, .knapp.svag { background: var(--secondary-container); color: var(--on-secondary-container); } button.svag:hover, .knapp.svag:hover { background: color-mix(in srgb, var(--secondary-container) 90%, var(--on-secondary-container)); }
 button.lank { min-height: 2rem; padding: .25rem 0; background: none; color: var(--primary); }
@@ -99,6 +101,12 @@ progress::-webkit-progress-bar { background: var(--secondary-container); } progr
 .guide-val > a:not(.knapp) { padding: .75rem .5rem; font-size: .875rem; font-weight: 500; text-decoration: none; }
 
 /* Veckan */
+.kalender { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .25rem 0; } .veckodag { text-align: center; color: var(--on-surface-variant); font-size: .75rem; }
+.kalender label { position: relative; display: grid; place-items: center; } .kalender input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; } .kalender input:disabled { cursor: default; }
+.kalender label > span { display: grid; place-content: center; justify-items: center; width: 2.75rem; height: 2.75rem; border-radius: 50%; line-height: 1.1; } .kalender small { font-size: .625rem; } .kalender small:empty { display: none; }
+.kalender .idag > span { border: 1px solid var(--primary); color: var(--primary); } .kalender input:checked + span { background: var(--primary); color: var(--on-primary); }
+.kalender input:disabled + span { opacity: .38; } .kalender input:focus-visible + span { outline: 3px solid var(--primary); outline-offset: 2px; }
+.kalender i { position: absolute; bottom: .3rem; pointer-events: none; width: .3rem; height: .3rem; border-radius: 50%; background: currentColor; }
 .varor .omdome { flex-wrap: wrap; gap: .5rem 1rem; } .omdome > span { flex: 1 1 12rem; } .omdome .rad { flex-wrap: nowrap; }
 .valj { flex-shrink: 0; display: grid; place-items: center; width: 3rem; height: 3rem; margin: -.5rem -.75rem -.5rem 0; cursor: pointer; }
 .valda { margin: 1rem 0 1.5rem; } .valda .rad { margin-top: .75rem; } .ny { margin-top: 1rem; } .ogillat { margin-top: 1.5rem; } .efter { margin-top: 1.5rem; }

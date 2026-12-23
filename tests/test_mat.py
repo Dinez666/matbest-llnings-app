@@ -1,5 +1,8 @@
 """Allergispärrar, val av varor och hela vägen från förslag till inköpslista."""
 
+import re
+from datetime import timedelta
+
 import pytest
 
 from app import allergier, inkop, planering
@@ -18,7 +21,10 @@ def prepare(client, **changes):
 
 
 def plan(client, app, **form):
-    client.post("/veckoplan", data={"start": START.isoformat(), **form})
+    """Planerar så många dagar som familjen brukar, om inte dag anger vilka."""
+    days = int(re.search(r'name="days" value="(\d)" checked', client.get("/installningar").text)[1])
+    dates = [(START + timedelta(days=n)).isoformat() for n in range(days)]
+    client.post("/veckoplan", data={"dag": dates, **form})
     return wait(app)
 
 
@@ -122,7 +128,7 @@ def test_rejected_dishes_are_asked_for_again(lager, fake_ai):
     fake_ai.answers = [[dish("1-middag", "Ostgratäng", ingredient("ost")), dish("2-middag", "Färsrätt")],
                        [dish("1-middag", "Lökrätt", ingredient("gul lök"))]]
     family = {**FAMILY, "allergens": ["mjolk"]}
-    dishes = planering.suggest(ai, family, planering.slots_for(family), [], ["Gammal rätt"], [])
+    dishes = planering.suggest(ai, family, planering.slots_for(family, [1, 2])[0], [], ["Gammal rätt"], [])
     assert [d["titel"] for d in dishes] == ["Lökrätt", "Färsrätt"] and dishes[0]["portioner"] == 3
     assert "underkändes" in fake_ai.prompts[1] and "2-middag" not in fake_ai.prompts[1].split(".")[0]
     fake_ai.answers = [[dish("1-middag", "Ost", ingredient("ost"))]] * 3

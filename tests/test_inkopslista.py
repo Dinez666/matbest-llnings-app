@@ -194,7 +194,10 @@ def test_a_removed_week_disappears_everywhere(linked, server, lager, fake_ai):
 
 def test_eaten_meals_stay_when_the_rest_of_the_week_is_removed(client, app, fake_ai, lager):
     prepare(client, days="3")
-    week(client, app, fake_ai, *(dish(f"{n}-middag", f"Rätt {n}") for n in (1, 2, 3)), start=day(-1))
+    fake_ai.answers = [[dish(f"{n}-middag", f"Rätt {n}") for n in (1, 2, 3)]]
+    assert plan(client, app) == ""
+    lager.set("plan", {**lager.value("plan"), "start": day(-1)})  # Det går inte att planera bakåt i tiden.
+    approve(client, app)
     # Dagens middag tas bort först, så att testet inte beror på vad klockan är.
     client.post("/veckoplan/valda", data={"plats": "2-middag", "gor": "ta-bort"})
     approve(client, app)

@@ -25,12 +25,13 @@
     {{ val("meals", MEALS, settings.meals) }}
   </fieldset>
   <fieldset>
-    <legend>Hur många dagar i veckan?</legend>
+    <legend>Hur många dagar brukar ni planera?</legend>
     <div class="val dagar">
       {% for day in range(1, 8) %}
       <label><input type="radio" name="days" value="{{ day }}" {% if day == settings.days %}checked{% endif %}><span>{{ day }}</span></label>
       {% endfor %}
     </div>
+    <p class="hjalp">Så många dagar är ifyllda när ni planerar. Ni väljer dagarna i kalendern varje gång.</p>
   </fieldset>
   <fieldset>
     <legend>Vad har ni i köket?</legend>

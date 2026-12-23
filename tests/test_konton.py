@@ -12,7 +12,8 @@ from tests.conftest import PASSWORD
 OPEN = {("GET", "/start"), ("POST", "/start"), ("GET", "/logga-in"), ("POST", "/logga-in"), ("GET", "/halsa"),
         ("GET", "/kalender/{name}")}  # Kalendern skyddas av en hemlig nyckel, se test_kopplingar.py.
 MEMBER = {("GET", "/"), ("GET", "/mer"), ("GET", "/losenord"), ("POST", "/losenord"), ("POST", "/logga-ut"),
-          ("GET", "/erbjudanden"), ("GET", "/ratt/{slot}"), ("POST", "/ratt/{slot}/favorit"), ("GET", "/recept"),
+          ("GET", "/erbjudanden"), ("GET", "/ratt/{slot}"), ("GET", "/maltid/{day}/{meal}"),
+          ("POST", "/ratt/{slot}/favorit"), ("GET", "/recept"),
           ("GET", "/recept/{favorite_id}"), ("POST", "/recept/{favorite_id}/ta-bort"), ("GET", "/inkop"),
           ("GET", "/inkop/klara"), ("GET", "/jobb"), ("GET", "/bestall"), ("POST", "/inkop/lagg-till"),
           ("POST", "/inkop/{item_id}/klar"),

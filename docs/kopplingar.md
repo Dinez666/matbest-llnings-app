@@ -51,5 +51,6 @@ rest:
 Fyll i adressen och en nyckel från Mealie under Kopplingar. När en
 vecka godkänns läggs recepten och måltiderna in i Mealie, och varje
 kalenderinlägg länkar till receptet där. Utan Mealie står hela receptet i
-kalenderinlägget. Appen byter bara ut måltider som den själv har lagt in. Mealies egen integration i Home Assistant
+kalenderinlägget. Matlådor syns som lunch i kalendern
+och Home Assistant, men läggs inte in i Mealie. Appen byter bara ut måltider som den själv har lagt in. Mealies egen integration i Home Assistant
 visar också måltiderna, så välj den eller kalenderlänken för att slippa dubbletter.

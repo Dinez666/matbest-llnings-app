@@ -12,9 +12,45 @@ KEEP_DAYS = 60
 RATE_DAYS = 14
 
 
-def plan_days(plan):
-    # Hela veckan räknas, även dagar vars rätter har valts bort. Äldre planer saknar "dagar".
-    return plan.get("dagar") or max(int(dish["plats"].split("-")[0]) for dish in plan["ratter"])
+def plan_dates(plan):
+    """Datumen som planen täcker, även dagar vars rätter har valts bort."""
+    days = plan.get("dagar") or max(int(dish["plats"].split("-")[0]) for dish in plan["ratter"])
+    if isinstance(days, int):  # Äldre planer har ett antal dagar i följd, eller inget alls.
+        days = range(1, days + 1)
+    start = date.fromisoformat(plan["start"])
+    return {(start + timedelta(days=day - 1)).isoformat() for day in days}
+
+
+def plan_entries(plan, links=None):
+    """Planens rätter per datum. links är receptens adresser per plats."""
+    start, entries = date.fromisoformat(plan["start"]), []
+    for dish in plan["ratter"]:
+        day, meal = dish["plats"].split("-")
+        entries.append({"datum": (start + timedelta(days=int(day) - 1)).isoformat(), "maltid": meal, "ratt": dish,
+                        "lank": (links or {}).get(dish["plats"]), "plan": plan.get("id")})
+    return entries
+
+
+def in_order(entries):
+    order = list(MEALS)
+    return sorted(entries, key=lambda e: (e["datum"], order.index(e["maltid"])))
+
+
+def with_boxes(entries):
+    """Lägger till matlådorna som lunch dagen efter, där ingen annan lunch är planerad.
+
+    De räknas fram varje gång, så att de alltid stämmer när en rätt byts eller tas bort.
+    """
+    lunches, boxes = {e["datum"] for e in entries if e["maltid"] == "lunch"}, {}
+    for entry in in_order(entries):
+        after = (date.fromisoformat(entry["datum"]) + timedelta(days=1)).isoformat()
+        if entry["ratt"].get("matlador") and after not in lunches:
+            boxes[after] = {**entry, "datum": after, "maltid": "lunch", "lada": True}
+    return in_order([*entries, *boxes.values()])
+
+
+def entry_title(entry):
+    return ("Matlåda: " if entry.get("lada") else "") + entry["ratt"]["titel"]
 
 
 class KalenderFel(Exception):
@@ -49,28 +85,16 @@ class Kalender:
         return self.lager.value("kalender", [])
 
     def publish(self, plan, links=None):
-        """Ersätter dagarna som planen täcker. Tidigare veckor ligger kvar i två månader.
-
-        links är receptens adresser per plats.
-        """
-        start, days = date.fromisoformat(plan["start"]), plan_days(plan)
-        first, last = start.isoformat(), (start + timedelta(days=days - 1)).isoformat()
+        """Ersätter dagarna som planen täcker. Andra dagar ligger kvar, i högst två månader."""
+        dates = plan_dates(plan)
         oldest = (datetime.now(SWEDEN).date() - timedelta(days=KEEP_DAYS)).isoformat()
-        entries = [e for e in self.entries() if e["datum"] >= oldest and not first <= e["datum"] <= last]
-        for dish in plan["ratter"]:
-            day, meal = dish["plats"].split("-")
-            when = start + timedelta(days=int(day) - 1)
-            entries.append({"datum": when.isoformat(), "maltid": meal, "ratt": dish,
-                            "lank": (links or {}).get(dish["plats"]), "plan": plan.get("id")})
-        order = list(MEALS)
-        entries.sort(key=lambda e: (e["datum"], order.index(e["maltid"])))
-        self.lager.set("kalender", entries)
+        entries = [e for e in self.entries() if e["datum"] >= oldest and e["datum"] not in dates]
+        self.lager.set("kalender", in_order([*entries, *plan_entries(plan, links)]))
 
     def withdraw(self, plan):
         """Tar bort en vecka som familjen har ångrat, utom det som redan är ätet. Returnerar datumen som ändrades."""
         entries, eaten = self.entries(), self.eaten(None)
-        start = date.fromisoformat(plan["start"])
-        days = {(start + timedelta(days=n)).isoformat() for n in range(plan_days(plan))}
+        days = plan_dates(plan)
         # Måltider från en äldre version saknar plan. De hör till veckan om datumet stämmer.
         gone = [e for e in entries if e["datum"] in days and e.get("plan", plan["id"]) == plan["id"] and e not in eaten]
         if gone:
@@ -87,15 +111,15 @@ class Kalender:
     def upcoming(self):
         """Det som är planerat från och med i dag."""
         today = datetime.now(SWEDEN).date()
-        found = [e for e in self.entries() if e["datum"] >= today.isoformat()]
+        found = [e for e in with_boxes(self.entries()) if e["datum"] >= today.isoformat()]
 
         def on(day):
-            return {e["maltid"]: e["ratt"]["titel"] for e in found if e["datum"] == day.isoformat()}
+            return {e["maltid"]: entry_title(e) for e in found if e["datum"] == day.isoformat()}
 
         return {
             "idag": on(today), "imorgon": on(today + timedelta(days=1)),
-            "vecka": [{"datum": e["datum"], "maltid": MEALS[e["maltid"]], "ratt": e["ratt"]["titel"],
-                       "minuter": e["ratt"]["minuter"], "recept": e.get("lank")} for e in found],
+            "vecka": [{"datum": e["datum"], "maltid": MEALS[e["maltid"]], "ratt": entry_title(e),
+                       "minuter": 0 if e.get("lada") else e["ratt"]["minuter"], "recept": e.get("lank")} for e in found],
         }
 
     def ics(self, use_links=True):
@@ -105,7 +129,7 @@ class Kalender:
         times = self.times()
         lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Matbeställning//SV", "CALSCALE:GREGORIAN",
                  "X-WR-CALNAME:Mat", "REFRESH-INTERVAL;VALUE=DURATION:PT1H", "X-PUBLISHED-TTL:PT1H"]
-        for entry in self.entries():
+        for entry in with_boxes(self.entries()):
             dish, link = entry["ratt"], entry.get("lank") if use_links else None
             hour, minute = map(int, times[entry["maltid"]].split(":"))
             local = datetime.combine(date.fromisoformat(entry["datum"]), datetime.min.time(), SWEDEN)
@@ -119,9 +143,11 @@ class Kalender:
                 recipe += ["", f"Från {dish['kalla']['sajt']}: {dish['kalla']['url']}"]
             text = "\n".join([f"{dish['minuter']} min, {dish['portioner']} portioner"
                               + (f", varav {dish['matlador']} till matlådor" if dish.get("matlador") else ""), "", *recipe])
+            if entry.get("lada"):
+                text, link = "Matlåda från dagen före.", None
             lines += ["BEGIN:VEVENT", f"UID:{entry['datum']}-{entry['maltid']}@matbestallning", f"DTSTAMP:{stamp}",
                       f"DTSTART:{begins:%Y%m%dT%H%M%SZ}", f"DTEND:{begins + timedelta(hours=1):%Y%m%dT%H%M%SZ}",
-                      f"SUMMARY:{_escape(MEALS[entry['maltid']] + ': ' + dish['titel'])}",
+                      f"SUMMARY:{_escape(MEALS[entry['maltid']] + ': ' + entry_title(entry))}",
                       f"DESCRIPTION:{_escape(text)}", "TRANSP:TRANSPARENT",
                       *([f"URL:{link}"] if link else []), "END:VEVENT"]
         lines.append("END:VCALENDAR")

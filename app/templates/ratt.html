@@ -12,7 +12,7 @@
 </section>
 {% if slot and is_admin and not job.running %}
 <form method="post" action="/ratt/{{ slot }}/matlador" class="rad matlador">
-  <label>Matlådor <select name="antal">{% for n in range(MAX_BOXES + 1) %}<option value="{{ n }}" {% if n == dish.get("matlador", 0) %}selected{% endif %}>{{ n or "Inga" }}</option>{% endfor %}</select></label>
+  <label>Matlådor till lunchen dagen efter <select name="antal">{% for n in range(MAX_BOXES + 1) %}<option value="{{ n }}" {% if n == dish.get("matlador", 0) %}selected{% endif %}>{{ n or "Inga" }}</option>{% endfor %}</select></label>
   <button type="submit" class="svag">Räkna om</button>
 </form>
 {% endif %}
@@ -39,7 +39,7 @@
   <form method="post" action="/ratt/{{ slot }}/byt"><ul class="varor">{% for f in others %}<li><span>{{ f.titel }}</span><button class="svag" name="favorit" value="{{ f.id }}" aria-label="Välj {{ f.titel }}">Välj</button></li>{% endfor %}</ul></form>
 </details>
 {% endif %}
-{% else %}
+{% elif dish.id %}
 <form method="post" action="/recept/{{ dish.id }}/ta-bort"><button type="submit" class="svag">Ta bort från favoriter</button></form>
 <form method="post" action="/omdome"><input type="hidden" name="titel" value="{{ dish.titel }}"><input type="hidden" name="fran" value="recept"><button class="svag" name="omdome" value="inte">{{ ikon("thumb_down") }}Inte gott, föreslå inte igen</button></form>
 {% endif %}

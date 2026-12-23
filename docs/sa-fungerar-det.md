@@ -26,8 +26,13 @@ aldrig ett klartecken. **Inget av detta ersätter etiketten. Läs den alltid.**
   Behövs det mer av varan hamnar bara resten på listan.
 - Tar ni bort alla rätter försvinner veckan också från inköpslistan, kalendern
   och Mealie. Måltider som redan har varit ligger kvar i kalendern.
-- Matlådor läggs på varje middag, eller på lunchen om ni inte planerar middagar.
-  De går att ändra per rätt.
+- Ni väljer dagarna i en kalender, upp till 14 åt gången och även med uppehåll
+  emellan. Dagar som redan har godkänd mat är märkta med en prick.
+- Planerar ni fler dagar ligger de godkända kvar under Redan planerat, men
+  inköpslistan byts ut när de nya dagarna godkänns. Handla därför klart först.
+- För varje dag väljer ni om middagen ska ge matlådor till lunchen dagen efter.
+  Räcker de till hela familjen planeras ingen annan lunch den dagen. Utan
+  middagar läggs matlådorna på lunchen. Antalet går att ändra per rätt.
 
 ## Skafferiet
 

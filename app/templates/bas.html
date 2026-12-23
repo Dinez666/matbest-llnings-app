@@ -15,7 +15,7 @@
 <body>
   {% if user and not setup %}
   {% set path = request.url.path %}
-  {% set section = "/" if path.startswith("/ratt/") else "/inkop" if path == "/bestall" else "/recept" if path.startswith("/recept/") else path if path in ("/", "/inkop", "/recept", "/erbjudanden") else "/mer" %}
+  {% set section = "/" if path.startswith(("/ratt/", "/maltid/")) else "/inkop" if path == "/bestall" else "/recept" if path.startswith("/recept/") else path if path in ("/", "/inkop", "/recept", "/erbjudanden") else "/mer" %}
   <nav aria-label="Meny">
     {% for href, label, name in [("/", "Vecka", "calendar_month"), ("/inkop", "Inköp", "shopping_cart"), ("/recept", "Recept", "menu_book"), ("/erbjudanden", "Rea", "sell"), ("/mer", "Mer", "more_horiz")] %}
     <a href="{{ href }}" {% if section == href %}aria-current="{{ "page" if path == href else "true" }}"{% endif %}><span class="markor">{{ ikon(name ~ ("-fill" if section == href else "")) }}</span>{{ label }}</a>

@@ -15,7 +15,7 @@ inköpslista med priser. Appen körs i Docker hemma hos er och öppnas i mobilen
 ## Så använder ni den
 
 1. **Ställ in** familjen, köket, allergierna och butiken. Det görs en gång.
-2. **Planera veckan.** Appen föreslår en rätt per måltid. Byt de ni inte vill ha.
+2. **Planera.** Välj dagar i kalendern. Appen föreslår en rätt per måltid. Byt de ni inte vill ha.
 3. **Godkänn.** Appen letar upp varorna i butiken och gör inköpslistan.
 4. **Handla.** Bocka av tillsammans i affären, eller öppna varorna hos butiken och
    beställ på nätet.
@@ -54,10 +54,10 @@ något.
 
 **Planera**
 
-- Frukost, lunch och middag, en till sju dagar i taget
+- Frukost, lunch och middag, på de dagar ni väljer i kalendern
 - Recept från AI:n, eller från Arla och Köket
 - Bara rätter som går att laga med det ni har i köket
-- Extra portioner till matlådor
+- Matlådor till lunchen dagen efter, de dagar ni vill
 
 <p>
   <img src="docs/bilder/familjen.png" width="32%" alt="Familjens personer, måltider, dagar och köksutrustning">

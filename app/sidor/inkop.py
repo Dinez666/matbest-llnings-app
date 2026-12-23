@@ -1,0 +1,138 @@
+"""Inköpslistan och sidan för att beställa på nätet."""
+
+from fastapi import Form, HTTPException, Request
+from fastapi.responses import JSONResponse
+
+from .. import inkop, installningar
+from ..prisdata import Varusok
+from ..skafferi import compare, identify
+from .gemensamt import amount, go
+
+
+def routes(app, t, page):
+    lager, pantry = t.lager, t.pantry
+
+    def get_item(item_id):
+        item = next((i for i in lager.shopping() if i["id"] == item_id), None)
+        if not item:
+            raise HTTPException(404)
+        return item
+
+    def list_store():
+        """Butiken som listan gäller, även om familjen har bytt butik sedan dess."""
+        return lager.value("inkopsinfo", {}).get("nyckel") or t.store()["key"]
+
+    def allergens():
+        return (t.family() or installningar.DEFAULTS)["allergens"]
+
+    # Visa listan
+
+    def shopping_page(request, template, view):
+        """view får listans varor, märkta enligt allergierna som gäller nu, och ger det som mallen behöver."""
+        settings, items = t.family() or installningar.DEFAULTS, lager.shopping()
+        version = inkop.version(items)
+        return page(request, template, version=version, info=lager.value("inkopsinfo", {}),
+                    allergies=bool(settings["allergens"] or settings["other_allergies"]),
+                    **view(t.labels.mark(items, settings)))
+
+    @app.get("/inkop")
+    def show_shopping(request: Request):
+        plan = t.week.plan()
+
+        def view(items):
+            buy = [i for i in items if not i.get("pantry")]
+            return {"buy": buy, "ask": [i for i in items if i.get("pantry") and not i.get("home")],
+                    "home": [i for i in items if i.get("home")], "total": inkop.total(buy),
+                    "stopped": [i for i in items if i["stops"]], "changed": bool(plan and not plan["godkand"])}
+
+        return shopping_page(request, "inkop.html", view)
+
+    @app.get("/bestall")
+    def order_online(request: Request):
+        def view(items):
+            buy = [i for i in items if not i.get("pantry")]
+            linked = [i for i in buy if i.get("products") and i["products"][0].get("link")]
+            return {"items": linked, "others": [i for i in buy if i not in linked]}
+
+        return shopping_page(request, "bestall.html", view)
+
+    @app.get("/inkop/klara")
+    def shopping_state():
+        items = lager.shopping()
+        return JSONResponse({"version": inkop.version(items), "klara": {str(i["id"]): i["done"] for i in items}})
+
+    # Ändra listan
+
+    @app.post("/inkop/lagg-till")
+    def add_item(vara: str = Form("")):
+        name = " ".join(vara.split())[:80]
+        if name:
+            lager.add_shopping(name)
+        return go("/inkop")
+
+    @app.post("/inkop/{item_id}/ta-bort")
+    def remove_item(item_id: int):
+        lager.remove_shopping(item_id)
+        return go("/inkop")
+
+    @app.post("/inkop/{item_id}/klar")
+    def check_item(request: Request, item_id: int, klar: int = Form(0), fran: str = Form("")):
+        item = get_item(item_id)
+        if lager.check_shopping(item_id, bool(klar), request.state.user["namn"]) and item.get("staple"):
+            product = next(iter(item["products"]), {})
+            pantry.bought(item["name"], (product.get("size") or 0) * product.get("count", 0), item["unit"], undo=not klar)
+        return go("/bestall" if fran == "bestall" else "/inkop")
+
+    @app.post("/inkop/{item_id}/hemma")
+    def answer_pantry(item_id: int, finns: int = Form(0), mangd: str = Form("")):
+        """Basvaran finns hemma, är slut eller finns till en viss mängd. Bara det som saknas köps."""
+        item, store_key, measured = get_item(item_id), list_store(), amount(mangd)
+        if item["manual"] or not (item.get("staple") or item["pantry"]) or item["done"]:
+            raise HTTPException(422)
+        key = identify(item["name"])[0]
+        if measured is not None:
+            pantry.set_amount(item["name"], measured, item["unit"])
+            # Spaghetti och penne delar på samma pasta.
+            others = sum(i["need"] for i in lager.shopping()
+                         if i["id"] != item_id and i.get("home") and identify(i["name"])[0] == key)
+            compare(item, measured - others)
+        elif finns:
+            pantry.set_home(item["name"])
+            compare(item, None)
+        else:
+            pantry.remove(key)
+            compare(item, 0)
+        if not item["home"]:
+            item["staple"] = True
+            search = Varusok(lager, t.primat, store_key)
+            inkop.find_products(item, t.family(), search, lager.value("varuval", {}).get(store_key, {}))
+            search.save()
+            t.labels.check_now(item, allergens())
+        lager.update_shopping(item_id, {"pantry": item["home"], "staple": True, "home": item["home"], "have": item["have"],
+                                        "missing": item["missing"], "products": item.get("products", []),
+                                        "searched": item.get("searched", False)})
+        return go("/inkop")
+
+    @app.post("/inkop/{item_id}/extra")
+    def toggle_stock(item_id: int):
+        """Växlar mellan veckans behov och att köpa extra på kampanjen."""
+        item = get_item(item_id)
+        first, *others = item.get("products") or [{}]
+        if not first.get("stock") or item["done"]:
+            raise HTTPException(422)
+        swapped = {**first, **first["stock"], "stock": {"count": first["count"], "price": first["price"]}}
+        lager.update_shopping(item_id, {"products": [swapped, *others]})
+        return go("/inkop")
+
+    @app.post("/inkop/{item_id}/byt")
+    def swap_product(item_id: int, produkt: str = Form("")):
+        item = get_item(item_id)
+        if not any(p["id"] == produkt for p in item.get("products", [])):
+            raise HTTPException(404)
+        item["products"] = sorted(item["products"], key=lambda p: p["id"] != produkt)
+        lager.update_shopping(item_id, {"products": item["products"]})
+        t.labels.check_now(item, allergens())
+        choices = lager.value("varuval", {})
+        choices.setdefault(list_store(), {})[item["name"].lower()] = produkt
+        lager.set("varuval", choices)
+        return go("/inkop")

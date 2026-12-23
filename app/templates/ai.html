@@ -1,0 +1,25 @@
+{% extends "bas.html" %}
+{% block title %}AI{% endblock %}
+{% block content %}
+<h1>AI</h1>
+{% if notice %}<p class="notis" role="status">{{ notice }}</p>{% endif %}
+{% if error %}<p class="fel" role="alert">{{ error }}</p>{% endif %}
+<form method="post" class="falt">
+  <fieldset>
+    <legend>Leverantör</legend>
+    <div class="val lodrat">
+      {% for key, p in PROVIDERS.items() %}
+      <label><input type="radio" name="leverantor" value="{{ key }}" {% if key == config.provider %}checked{% endif %}><span>{{ p.name }}<br><small>{% if connected[key] %}Inkopplad{% else %}Inte inkopplad{% endif %}</small></span></label>
+      {% endfor %}
+    </div>
+  </fieldset>
+  <p class="hjalp"><a href="/nycklar">Fyll i nycklar</a></p>
+  <label>Modell <input type="text" name="modell" value="{{ config.model }}" maxlength="80" autocomplete="off" autocapitalize="none"></label>
+  <p class="hjalp">När du byter leverantör används dess standardmodell. Lämna tomt för att återställa.</p>
+  <label>Månadstak i token <input type="text" inputmode="numeric" name="tak" value="{{ config.budget }}" required></label>
+  <p class="hjalp">Använt den här månaden: {{ "{:,}".format(used).replace(",", " ") }}. Taket gäller inte Ollama.</p>
+  <button type="submit">Spara</button>
+</form>
+<form method="post" action="/ai/prova"><button type="submit" class="svag">Prova anslutningen</button></form>
+<p class="hjalp">AI:n får veta köksutrustning, allergier, antal personer, önskemål, favoriträtter, rätter ni inte gillade och erbjudanden. Den får inga namn. Med Ollama stannar allt på er egen dator.</p>
+{% endblock %}

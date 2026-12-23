@@ -1,0 +1,60 @@
+# Körs på GitHub vid varje ändring. Ett rött kryss vid en commit betyder att något av stegen misslyckades.
+name: Tester
+
+on: push
+
+permissions:
+  contents: read
+
+jobs:
+  kod:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - run: pip install -r requirements-dev.txt
+      - run: ruff check .
+      - run: python -m pytest -q
+      - name: Kända sårbarheter i beroendena
+        run: pip-audit -r requirements.txt
+
+  container:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Bygg och starta som i README
+        run: docker compose up -d --build --wait
+      - run: curl --fail --silent --show-error http://127.0.0.1:1356/halsa
+      - name: Starta som Unraid gör, med en datamapp som ägs av 99:100
+        run: |
+          sudo install -d -o 99 -g 100 -m 777 /tmp/unraid
+          docker run -d --name unraid -p 1357:8000 -e FORWARDED_ALLOW_IPS= -v /tmp/unraid:/data matbest-llnings-app-matapp
+          timeout 60 sh -c 'until curl --fail --silent http://127.0.0.1:1357/static/ikon.png -o /dev/null; do sleep 1; done'
+          test "$(sudo stat -c %u:%g /tmp/unraid/matapp.db)" = 99:100
+          docker run --rm matbest-llnings-app-matapp cat unraid.xml | cmp - unraid/matbestallning.xml
+      - if: failure()
+        run: docker compose logs; docker logs unraid
+
+  # Unraid hämtar appen härifrån.
+  publicera:
+    needs: [kod, container]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/dinez666/matbest-llnings-app:latest
+      TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - run: docker build --provenance=false -t "$IMAGE" .
+      - run: docker push "$IMAGE"

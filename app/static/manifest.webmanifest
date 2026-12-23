@@ -1,0 +1,1 @@
+{"name": "Matbeställning", "short_name": "Mat", "lang": "sv", "start_url": "/", "display": "standalone", "background_color": "#f8faf0", "theme_color": "#446732", "icons": [{"src": "/static/ikon.svg", "sizes": "any", "type": "image/svg+xml"}]}

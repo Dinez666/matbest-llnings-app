@@ -1,0 +1,12 @@
+[tool.ruff]
+line-length = 130
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B", "I"]  # Fel, oanvända namn, vanliga fallgropar och importernas ordning.
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["fastapi.Form", "fastapi.Depends"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -1,0 +1,13 @@
+{% extends "bas.html" %}
+{% block title %}Byt lösenord{% endblock %}
+{% block content %}
+<h1>Byt lösenord</h1>
+{% if saved %}<p class="notis" role="status">Lösenordet är bytt. Du är utloggad på andra enheter.</p>{% endif %}
+{% if error %}<p class="fel" role="alert">{{ error }}</p>{% endif %}
+<form method="post" class="falt">
+  <label>Nuvarande lösenord <input type="password" name="nuvarande" required autocomplete="current-password"></label>
+  <label>Nytt lösenord <input type="password" name="nytt" required minlength="8" autocomplete="new-password"></label>
+  <p class="hjalp">Minst 8 tecken.</p>
+  <button type="submit">Byt lösenord</button>
+</form>
+{% endblock %}

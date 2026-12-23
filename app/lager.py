@@ -1,0 +1,165 @@
+"""Lagring i en SQLite-fil: konton, inköpslista och JSON-värden per nyckel."""
+
+import json
+import sqlite3
+from contextlib import contextmanager
+from datetime import datetime, timezone
+from pathlib import Path
+
+from . import hemligt
+
+# Numren på inköpslistan återanvänds aldrig. Annars bockar en mobil med en gammal lista av fel vara.
+SHOPPING = """(id INTEGER PRIMARY KEY AUTOINCREMENT, vara TEXT NOT NULL, klar INTEGER NOT NULL DEFAULT 0, klar_av TEXT,
+    egen INTEGER NOT NULL DEFAULT 0)"""
+SCHEMA = f"""
+CREATE TABLE IF NOT EXISTS data (nyckel TEXT PRIMARY KEY, varde TEXT NOT NULL, sparad TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS anvandare (
+    id INTEGER PRIMARY KEY, namn TEXT NOT NULL UNIQUE COLLATE NOCASE, losenord TEXT NOT NULL,
+    roll TEXT NOT NULL CHECK (roll IN ('admin', 'medlem')));
+CREATE TABLE IF NOT EXISTS sessioner (
+    nyckel TEXT PRIMARY KEY, anvandare INTEGER NOT NULL REFERENCES anvandare (id) ON DELETE CASCADE,
+    slutar TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS inkop {SHOPPING};
+CREATE TABLE IF NOT EXISTS favoriter (id INTEGER PRIMARY KEY, titel TEXT NOT NULL UNIQUE, ratt TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS omdomen (
+    titel TEXT PRIMARY KEY, gott INTEGER NOT NULL, ratt TEXT NOT NULL, av TEXT NOT NULL, sparad TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS skafferi (nyckel TEXT PRIMARY KEY, namn TEXT NOT NULL, mangd REAL, enhet TEXT);
+"""
+
+
+SWEDISH = str.maketrans("åäö", "{|}")  # Tecknen efter z, i samma ordning som i alfabetet.
+
+
+def swedish(text):
+    """Text att jämföra och sortera efter. SQLite kan bara själv jämföra stora och små bokstäver i a till z."""
+    return text and text.casefold().translate(SWEDISH)
+
+
+def _number_list_again(db):
+    """Byter ut en inköpslista från en äldre version, där numren kunde återanvändas."""
+    if "AUTOINCREMENT" in db.execute("SELECT sql FROM sqlite_master WHERE name = 'inkop'").fetchone()[0]:
+        return
+    db.execute("BEGIN")
+    db.execute(f"CREATE TABLE inkop_ny {SHOPPING}")
+    db.execute("INSERT INTO inkop_ny SELECT id, vara, klar, klar_av, egen FROM inkop")
+    db.execute("DROP TABLE inkop")
+    db.execute("ALTER TABLE inkop_ny RENAME TO inkop")
+
+
+class Lager:
+    def __init__(self, path):
+        self.path = Path(path)
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        with self.db() as db:
+            db.execute("PRAGMA journal_mode = DELETE")  # WAL är osäkert i en mapp som delas med datorn.
+            db.executescript(SCHEMA)
+            _number_list_again(db)
+        hemligt.protect(self.path, self.path.parent)
+
+    @contextmanager
+    def db(self):
+        """En anslutning som sparar när blocket är klart och ångrar vid fel."""
+        db = sqlite3.connect(self.path, timeout=10)
+        db.row_factory = sqlite3.Row
+        db.execute("PRAGMA foreign_keys = ON")
+        db.create_function("svensk", 1, swedish, deterministic=True)
+        try:
+            with db:
+                yield db
+        finally:
+            db.close()
+
+    def get(self, key):
+        """Returnerar (värde, tidpunkt), eller (None, None) om nyckeln saknas."""
+        with self.db() as db:
+            row = db.execute("SELECT varde, sparad FROM data WHERE nyckel = ?", (key,)).fetchone()
+        if row and key in hemligt.SECRET:
+            row = {**dict(row), "varde": hemligt.decrypt(self.path.parent, row["varde"])}
+        return (json.loads(row["varde"]), datetime.fromisoformat(row["sparad"])) if row else (None, None)
+
+    def value(self, key, default=None):
+        found, _ = self.get(key)
+        return default if found is None else found
+
+    def set(self, key, value):
+        now, text = datetime.now(timezone.utc).isoformat(), json.dumps(value, ensure_ascii=False)
+        if key in hemligt.SECRET:
+            text = hemligt.encrypt(self.path.parent, text)
+        with self.db() as db:
+            db.execute(
+                "INSERT INTO data VALUES (?, ?, ?) ON CONFLICT (nyckel) "
+                "DO UPDATE SET varde = excluded.varde, sparad = excluded.sparad",
+                (key, text, now),
+            )
+
+    # Inköpslistan
+
+    def shopping(self):
+        with self.db() as db:
+            rows = db.execute("SELECT * FROM inkop ORDER BY id").fetchall()
+        return [{**json.loads(r["vara"]), "id": r["id"], "done": bool(r["klar"]), "done_by": r["klar_av"],
+                 "manual": bool(r["egen"])} for r in rows]
+
+    def replace_shopping(self, items):
+        """Byter ut veckans varor. Det familjen själv har skrivit upp ligger kvar."""
+        rows = [(json.dumps({key: value for key, value in item.items() if key not in ("done", "done_by")}, ensure_ascii=False),
+                 int(item.get("done", False)), item.get("done_by")) for item in items]
+        with self.db() as db:
+            db.execute("DELETE FROM inkop WHERE egen = 0")
+            db.executemany("INSERT INTO inkop (vara, klar, klar_av) VALUES (?, ?, ?)", rows)
+
+    def add_shopping(self, name):
+        with self.db() as db:
+            db.execute("INSERT INTO inkop (vara, egen) VALUES (?, 1)", (json.dumps({"name": name}, ensure_ascii=False),))
+
+    def update_shopping(self, item_id, changes):
+        with self.db() as db:
+            row = db.execute("SELECT vara FROM inkop WHERE id = ?", (item_id,)).fetchone()
+            if row:
+                item = {**json.loads(row["vara"]), **changes}
+                db.execute("UPDATE inkop SET vara = ? WHERE id = ?", (json.dumps(item, ensure_ascii=False), item_id))
+
+    def check_shopping(self, item_id, done, name):
+        """Om bocken ändrades. Två tryck i rad räknas som ett."""
+        with self.db() as db:
+            return db.execute("UPDATE inkop SET klar = ?, klar_av = ? WHERE id = ? AND klar != ?",
+                              (int(done), name if done else None, item_id, int(done))).rowcount == 1
+
+    def remove_shopping(self, item_id):
+        with self.db() as db:
+            db.execute("DELETE FROM inkop WHERE id = ? AND egen = 1", (item_id,))
+
+    # Favoritrecept
+
+    def favorites(self):
+        with self.db() as db:
+            rows = db.execute("SELECT * FROM favoriter ORDER BY svensk(titel)").fetchall()
+        return [{**json.loads(r["ratt"]), "id": r["id"]} for r in rows]
+
+    def add_favorite(self, dish):
+        with self.db() as db:
+            db.execute("INSERT OR REPLACE INTO favoriter (titel, ratt) VALUES (?, ?)",
+                       (dish["titel"], json.dumps(dish, ensure_ascii=False)))
+
+    def remove_favorite(self, title):
+        with self.db() as db:
+            db.execute("DELETE FROM favoriter WHERE titel = ?", (title,))
+
+    # Omdömen
+
+    def verdicts(self):
+        """Familjens omdömen med det senaste först."""
+        with self.db() as db:
+            rows = db.execute("SELECT * FROM omdomen ORDER BY sparad DESC").fetchall()
+        return [{"titel": r["titel"], "gott": bool(r["gott"]), "av": r["av"], "ratt": json.loads(r["ratt"])}
+                for r in rows]
+
+    def set_verdict(self, dish, good, name):
+        with self.db() as db:
+            db.execute("INSERT OR REPLACE INTO omdomen VALUES (?, ?, ?, ?, ?)",
+                       (dish["titel"], int(good), json.dumps(dish, ensure_ascii=False), name,
+                        datetime.now(timezone.utc).isoformat()))
+
+    def remove_verdict(self, title):
+        with self.db() as db:
+            db.execute("DELETE FROM omdomen WHERE titel = ?", (title,))

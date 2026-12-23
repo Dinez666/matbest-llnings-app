@@ -1,0 +1,10 @@
+.git
+.env
+*.env
+data
+tests
+.venv
+steg1
+docs
+**/__pycache__
+sakerhetskopia

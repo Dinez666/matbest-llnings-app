@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Container version="2">
+  <Name>Matbestallning</Name>
+  <Repository>ghcr.io/dinez666/matbest-llnings-app:latest</Repository>
+  <Registry>https://github.com/Dinez666/matbest-llnings-app/pkgs/container/matbest-llnings-app</Registry>
+  <Network>bridge</Network>
+  <Shell>bash</Shell>
+  <Privileged>false</Privileged>
+  <Support>https://github.com/Dinez666/matbest-llnings-app/issues</Support>
+  <Project>https://github.com/Dinez666/matbest-llnings-app</Project>
+  <ReadMe>https://github.com/Dinez666/matbest-llnings-app/blob/main/unraid/README.md</ReadMe>
+  <Overview>Veckans måltider, recept och inköpslista utifrån butikens erbjudanden, köket och allergierna.
+
+**Här fyller ni i** porten och datamappen. Förslagen fungerar för de flesta.
+
+**Resten fyller ni i när appen har startat.** Då sparas nycklarna krypterade.
+• Namn och lösenord till det första kontot. Gör det direkt, för den som öppnar appen först blir administratör.
+• En nyckel från Primat, gratis på primat.nu/konto.
+• En nyckel till Claude, OpenAI eller Gemini, eller adressen till en egen Ollama.</Overview>
+  <Category>Productivity:</Category>
+  <WebUI>http://[IP]:[PORT:8000]/</WebUI>
+  <Icon>http://127.0.0.1:1356/static/ikon.png</Icon>
+  <ExtraParams>--add-host=host.docker.internal:host-gateway</ExtraParams>
+  <Config Name="Port" Target="8000" Default="1356" Mode="tcp" Description="Porten som ni öppnar appen på i mobilen. Låt 1356 stå om den är ledig, annars till exempel 1357." Type="Port" Display="always" Required="true" Mask="false">1356</Config>
+  <Config Name="Datamapp" Target="/data" Default="/mnt/user/appdata/matbestallning" Mode="rw" Description="Här sparas databasen, säkerhetskopiorna och filen som låser upp nycklarna. Låt förslaget stå. Dela inte mappen med andra." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/matbestallning</Config>
+  <Config Name="Proxyns adress" Target="FORWARDED_ALLOW_IPS" Default="" Mode="" Description="Lämna tomt om ni öppnar appen direkt på hemmanätet. Ligger den bakom en proxy med https, skriv proxyns adress, till exempel 192.168.1.5 eller 172.18.0.0/16." Type="Variable" Display="advanced" Required="false" Mask="false"/>
+</Container>

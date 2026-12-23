@@ -1,0 +1,40 @@
+"""Ett långt arbete i taget i bakgrunden, som sidorna kan visa läget för."""
+
+import logging
+import threading
+
+from .ai import AiFel
+from .mealie import MealieFel
+from .primat import PrimatError
+from .recept import ReceptFel
+
+log = logging.getLogger("uvicorn.error")
+
+
+class Jobb:
+    def __init__(self):
+        self._lock = threading.Lock()
+        self.running, self.text, self.error = False, "", ""
+
+    def progress(self, text):
+        self.text = text
+
+    def start(self, text, work, *args):
+        """Startar arbetet. Returnerar False om ett annat redan pågår."""
+        with self._lock:
+            if self.running:
+                return False
+            self.running, self.text, self.error = True, text, ""
+        threading.Thread(target=self._run, args=(work, args), daemon=True).start()
+        return True
+
+    def _run(self, work, args):
+        try:
+            work(*args)
+        except (AiFel, MealieFel, PrimatError, ReceptFel) as error:
+            self.error = str(error)
+        except Exception:
+            log.exception("Bakgrundsarbetet misslyckades")
+            self.error = "Något gick fel i appen. Detaljerna finns i loggen: docker compose logs"
+        finally:
+            self.running = False

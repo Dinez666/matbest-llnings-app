@@ -1,0 +1,3 @@
+{% extends "bas.html" %}
+{% block title %}Fel{% endblock %}
+{% block content %}<h1>Det gick inte</h1><p>{{ text }}</p><p>{% if old_list %}<a href="/inkop">Öppna listan igen</a>{% else %}<a href="/">Till veckan</a>{% endif %}</p>{% endblock %}

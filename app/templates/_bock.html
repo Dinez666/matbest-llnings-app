@@ -1,0 +1,12 @@
+{% macro bock(i, fran="") %}
+<form method="post" action="/inkop/{{ i.id }}/klar" class="bock" data-id="{{ i.id }}">
+  {% if fran %}<input type="hidden" name="fran" value="{{ fran }}">{% endif %}
+  <button type="submit" name="klar" value="{{ 0 if i.done else 1 }}" aria-pressed="{{ "true" if i.done else "false" }}" aria-label="{{ i.name }}"></button>
+</form>
+{% endmacro %}
+
+{% macro allergener(i) %}
+{% if i.stops %}<br><strong class="varning">Familjen undviker {{ i.stops | varning }}</strong>{% endif %}
+{% if i.warning %}<br><strong class="varning">Kan innehålla {{ i.warning | varning }}</strong>
+{% elif i.unchecked and not i.stops %}<br><span class="hjalp">Allergener är inte kontrollerade. Läs etiketten.</span>{% endif %}
+{% endmacro %}

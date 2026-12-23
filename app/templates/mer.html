@@ -1,0 +1,43 @@
+{% extends "bas.html" %}
+{% block title %}Mer{% endblock %}
+{% macro rad(href, name, title, text) %}
+<li><a href="{{ href }}">{{ ikon(name) }}<span class="radtext">{{ title }}<span class="hjalp">{{ text }}</span></span>{{ ikon("chevron_right") }}</a></li>
+{% endmacro %}
+{% block content %}
+<h1>Mer</h1>
+<section>
+  <h2>Familjen</h2>
+  {% if settings %}
+  <dl>
+    <dt>Personer</dt><dd>{{ settings.adults }} {{ "vuxen" if settings.adults == 1 else "vuxna" }}{% if settings.children %}, {{ settings.children }} barn{% endif %}</dd>
+    <dt>Planeras</dt><dd>{% for key in settings.meals %}{{ MEALS[key] }}{{ ", " if not loop.last }}{% endfor %}, {{ settings.days }} {{ "dag" if settings.days == 1 else "dagar" }}</dd>
+    <dt>Köket</dt><dd>{% for key in settings.equipment %}{{ EQUIPMENT[key] }}{{ ", " if not loop.last }}{% endfor %}</dd>
+    <dt>Allergier</dt><dd>{% for key in settings.allergens %}{{ ALLERGENS[key] }}{{ ", " if not loop.last or settings.other_allergies }}{% endfor %}{{ settings.other_allergies | join(", ") }}{% if not settings.allergens and not settings.other_allergies %}Inga angivna{% endif %}</dd>
+    <dt>Butik</dt><dd>{{ store.name if store else "Ingen vald" }}</dd>
+  </dl>
+  {% else %}<p>Inte ifyllt än.</p>{% endif %}
+</section>
+<ul class="meny">
+  {{ rad("/skafferi", "kitchen", "Skafferiet", "Basvaror som finns hemma") }}
+{% if is_admin %}
+  {{ rad("/installningar", "group", "Familjen", "Personer, måltider, kök och allergier") }}
+  {{ rad("/butik", "storefront", "Butik", store.name if store else "Ingen vald") }}
+  {{ rad("/ai", "smart_toy", "AI", PROVIDERS[ai.provider].name ~ ("" if ai.ready else ", nyckel saknas")) }}
+  {{ rad("/nycklar", "key", "Nycklar", "Primat och AI") }}
+  {{ rad("/kopplingar", "link", "Kopplingar", "Kalender, Home Assistant och Mealie") }}
+  {{ rad("/anvandare", "manage_accounts", "Användare", "Konton och behörigheter") }}
+{% endif %}
+</ul>
+{% if is_admin %}
+<section>
+  <h2>Uppstartsguiden</h2>
+  <p>Går igenom alla inställningar i tur och ordning. Inget som är sparat försvinner.</p>
+  <form method="post" action="/uppstart" class="skicka"><button type="submit" name="gor" value="starta" class="svag">{{ ikon("route") }}Kör guiden igen</button></form>
+</section>
+{% endif %}
+<section>
+  <h2>{{ user.namn }}</h2>
+  <p>{{ ROLES[user.roll] }}</p>
+  <div class="rad skicka"><a class="knapp svag" href="/losenord">{{ ikon("lock_reset") }}Byt lösenord</a><form method="post" action="/logga-ut"><button type="submit" class="svag">{{ ikon("logout") }}Logga ut</button></form></div>
+</section>
+{% endblock %}

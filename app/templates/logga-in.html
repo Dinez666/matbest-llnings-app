@@ -1,0 +1,12 @@
+{% extends "bas.html" %}
+{% block title %}Logga in{% endblock %}
+{% block content %}
+<img class="logga" src="/static/ikon.svg" alt="" width="64" height="64">
+<h1>Matbeställning</h1>
+{% if error %}<p class="fel" role="alert">{{ error }}</p>{% endif %}
+<form method="post" class="falt">
+  <label>Namn <input type="text" name="namn" value="{{ name }}" required autocomplete="username"></label>
+  <label>Lösenord <input type="password" name="losenord" required autocomplete="current-password"></label>
+  <button type="submit">Logga in</button>
+</form>
+{% endblock %}

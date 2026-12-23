@@ -1,0 +1,41 @@
+{% extends "bas.html" %}
+{% set refresh_path = "/erbjudanden" %}
+{% block title %}Erbjudanden{% endblock %}
+{% block content %}
+<h1>Erbjudanden</h1>
+{% include "_jobb.html" %}
+<p><strong>{{ store.name }}</strong>{% if fetched %}<br><span class="hjalp">{{ total }} matvaror, hämtade {{ fetched | tid }}</span>{% endif %}</p>
+{% if error %}<p class="fel" role="alert">{{ error }}{% if fetched %} Här visas de senast hämtade erbjudandena.{% endif %}</p>{% endif %}
+{% if is_admin and not job.running %}
+<section>
+  <h2>Prislistan</h2>
+  <progress max="{{ prices.total }}" value="{{ prices.fresh }}" aria-label="Aktuella priser"></progress>
+  <p>{{ prices.fresh }} av {{ prices.total }} varor har aktuellt pris.
+    {% if prices.complete %}<strong>Allt är uppdaterat.</strong> Nästa uppdatering {{ prices.days | om_dagar }}.
+    {% elif prices.waiting %}Resten hämtas när ni har en godkänd vecka.
+    {% else %}<strong>Fullt uppdaterad {{ "ungefär " if prices.days > 1 }}{{ prices.days | om_dagar }}.</strong>{% endif %}</p>
+  <p class="hjalp">Appen hämtar priserna själv efter kl. 22, med det som är kvar av dagens gratiskvot. Kända varor matchas på artikelnumret och kostar bara en rad var.</p>
+  <div class="rad hamta">
+    <form method="post" action="/erbjudanden/i-forvag"><button type="submit" class="svag">{{ ikon("download") }}Hämta priser nu</button></form>
+    <form method="post" action="/erbjudanden/hamta"><button type="submit" class="svag">{{ ikon("refresh") }}Hämta om erbjudandena</button></form>
+  </div>
+  {% if total %}<p class="hjalp">Att hämta om erbjudandena tar ungefär {{ rows }} av dagens 2 000 gratisrader.</p>{% endif %}
+</section>
+{% endif %}
+{% if fetched and not total %}<p>Butiken har inga erbjudanden på mat just nu.</p>{% endif %}
+{% for name, offers in groups.items() %}
+<details {% if loop.first %}open{% endif %}>
+  <summary>{{ name }} <span class="antal">{{ offers | length }}</span></summary>
+  <ul class="varor">
+    {% for o in offers %}
+    <li>
+      <div>{{ o.name }}{% if o.brand %} <span class="hjalp">{{ o.brand }}</span>{% endif %}
+        <br><span class="hjalp">{% if o.offer_label %}{{ o.offer_label }}{% endif %}{% if o.offer_valid_until %} · t.o.m. {{ o.offer_valid_until | datum }}{% endif %}{% if o.member_price or o.member_multi_price %} · medlemspris{% endif %}</span></div>
+      <div class="pris"><strong>{{ o.offer_price | kronor }}</strong>{% if o.price and o.price > o.offer_price %}<br><s aria-label="Ordinarie pris">{{ o.price | kronor }}</s>{% endif %}</div>
+    </li>
+    {% endfor %}
+  </ul>
+</details>
+{% endfor %}
+<p class="hjalp">Prisdata från <a href="https://primat.nu">primat.nu</a>. Priserna gäller butikens e-handel och kan skilja sig från hyllan.</p>
+{% endblock %}

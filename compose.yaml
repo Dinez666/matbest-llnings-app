@@ -1,0 +1,17 @@
+services:
+  matapp:
+    build: .
+    env_file:
+      - path: .env # Behövs inte. Nycklarna fylls i i appen.
+        required: false
+    ports:
+      - "${PORT:-1356}:8000"
+    volumes:
+      - "${DATAMAPP:-./data}:/data" # Databasen och säkerhetskopiorna, på datorn.
+      - matdata:/gammal:ro # Äldre versioner sparade här. Kopieras till mappen ovan vid första starten.
+    extra_hosts:
+      - "host.docker.internal:host-gateway" # Så att Ollama på samma dator går att nå.
+    restart: unless-stopped
+
+volumes:
+  matdata:

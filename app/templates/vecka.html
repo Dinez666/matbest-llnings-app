@@ -1,0 +1,99 @@
+{% extends "bas.html" %}
+{% set refresh_path = "/" %}
+{% block title %}Veckan{% endblock %}
+{% block content %}
+<h1>Veckan</h1>
+{% include "_jobb.html" %}
+{% set ready = settings and store and ai.ready and primat_ready %}
+{% if not ready %}
+<section>
+  <h2>Kom igång</h2>
+  {% if is_admin %}
+  <form method="post" action="/uppstart"><button type="submit" name="gor" value="starta">{{ "Fortsätt guiden" if setup_active else "Starta guiden" }}</button></form>
+  <p class="hjalp">Eller gör stegen var för sig:</p>
+  <ol class="steg">
+    <li>{% if primat_ready and ai.ready %}Nycklarna är ifyllda{% else %}<a href="/nycklar">Fyll i nycklarna till Primat och en AI</a>{% endif %}</li>
+    <li>{% if settings %}Familjen är ifylld{% else %}<a href="/installningar">Berätta om familjen och köket</a>{% endif %}</li>
+    <li>{% if store %}{{ store.name }} är vald{% else %}<a href="/butik">Välj butik</a>{% endif %}</li>
+  </ol>
+  {% else %}<p>En administratör behöver göra klart inställningarna först.</p>{% endif %}
+</section>
+{% endif %}
+
+{% if eaten %}
+<section>
+  <h2>Hur var maten?</h2>
+  <p class="hjalp">Det som var gott sparas bland recepten. Det som inte var gott föreslås inte igen.</p>
+  <ul class="varor">
+    {% for e in eaten %}
+    <li class="omdome"><span>{{ e.ratt.titel }}</span>
+      <form method="post" action="/omdome" class="rad"><input type="hidden" name="titel" value="{{ e.ratt.titel }}">
+        <button class="svag" name="omdome" value="gott" aria-label="{{ e.ratt.titel }} var gott">{{ ikon("thumb_up") }}Gott</button>
+        <button class="svag" name="omdome" value="inte" aria-label="{{ e.ratt.titel }} var inte gott">{{ ikon("thumb_down") }}Inte gott</button></form></li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+{% if plan %}
+  {% set can_pick = is_admin and ready and not job.running %}
+  {% if breaks %}
+  <div class="fel" role="alert"><p>Det här stämmer inte med familjens inställningar. Byt rätterna innan ni handlar:</p><ul>{% for b in breaks %}<li>{{ b }}</li>{% endfor %}</ul></div>
+  {% endif %}
+  {% if unknown %}
+  <section id="godkann">
+    <h2>Kontrollera mot allergierna</h2>
+    <p>Appen vet inte säkert vad de här innehåller. Godkänn bara det ni vet är säkert, eller byt rätt.</p>
+    <ul class="varor">
+      {% for name in unknown %}
+      <li><span>{{ name }}</span>{% if is_admin %}<form method="post" action="/godkann-vara"><button class="svag" name="vara" value="{{ name }}" aria-label="Godkänn {{ name }}">Godkänn</button></form>{% endif %}</li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+  {% for day, dishes in days %}
+  <section>
+    <h2>{{ day }}</h2>
+    <ul class="varor">
+      {% for meal, dish in dishes %}
+      <li><div><a class="ratt" href="/ratt/{{ dish.plats }}">{{ dish.titel }}</a><span class="hjalp">{{ meal }} · {{ dish.minuter }} min{% if dish.matlador %} · {{ dish.matlador }} {{ "matlåda" if dish.matlador == 1 else "matlådor" }}{% endif %}{% if dish.kalla %} · {{ dish.kalla.sajt }}{% elif plan.kallor and plan.kallor != ["ai"] %} · AI{% endif %}</span></div>
+        {% if can_pick %}<label class="valj"><input type="checkbox" form="valda" name="plats" value="{{ dish.plats }}" aria-label="Välj bort {{ dish.titel }}"></label>{% endif %}</li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endfor %}
+  {% if can_pick %}
+  <form method="post" action="/veckoplan/valda" id="valda" class="valda">
+    <p class="hjalp">Bocka i de rätter ni inte vill ha. Tar ni bort alla försvinner veckan också från inköpslistan och kalendern.</p>
+    <div class="rad"><button class="svag" name="gor" value="byt">{{ ikon("autorenew") }}Byt ut valda</button><button class="svag" name="gor" value="ta-bort">{{ ikon("delete") }}Ta bort valda</button></div>
+  </form>
+  {% endif %}
+  {% if plan.godkand %}<p><a class="knapp" href="/inkop">Till inköpslistan</a></p>
+  {% elif is_admin and not job.running %}
+    {% if breaks or unknown %}<p class="hjalp">Inköpslistan kan skapas när punkterna ovan är lösta.</p>
+    {% else %}<form method="post" action="/veckoplan/godkann"><button type="submit">Godkänn och skapa inköpslista</button></form>{% endif %}
+  {% elif not job.running %}<p class="hjalp">Planen är ett förslag tills en administratör har godkänt den.</p>{% endif %}
+{% elif ready and not is_admin and not job.running %}<p>Ingen vecka är planerad än.</p>{% endif %}
+
+{% if is_admin and ready and not job.running %}
+<details {% if not plan %}open{% endif %} class="ny">
+  <summary>{{ "Planera en ny vecka" if plan else "Planera veckan" }}</summary>
+  <form method="post" action="/veckoplan" class="falt">
+    <label>Första dagen <input type="date" name="start" value="{{ tomorrow }}" min="{{ today }}" required></label>
+    <label>Önskemål <input type="text" name="onskemal" maxlength="300" placeholder="fredagsmys, gärna soppa en dag" autocomplete="off"></label>
+    {% if box_meal %}<label>Matlådor <select name="matlador">{% for n in range(MAX_BOXES + 1) %}<option value="{{ n }}" {% if n == boxes %}selected{% endif %}>{{ n or "Inga" }}</option>{% endfor %}</select></label>
+    <p class="hjalp">Så många extra portioner läggs på varje {{ box_meal }}. Det går att ändra per rätt sedan.</p>{% endif %}
+    <fieldset>
+      <legend>Varifrån ska recepten komma?</legend>
+      <div class="val">
+        <label><input type="checkbox" name="kalla" value="ai" {% if "ai" in sources %}checked{% endif %}><span>AI skapar dem</span></label>
+        {% for key, site in SITES.items() %}<label><input type="checkbox" name="kalla" value="{{ key }}" {% if key in sources %}checked{% endif %}><span>{{ site.name }}</span></label>{% endfor %}
+      </div>
+      <p class="hjalp">Välj en eller flera. Finns inget recept som passar allergier och köksutrustning skapar AI:n ett i stället.</p>
+    </fieldset>
+    <button type="submit">Föreslå måltider</button>
+    <p class="hjalp">{{ settings.days }} {{ "dag" if settings.days == 1 else "dagar" }}, {{ settings.meals | length * settings.days }} måltider. Det tar några minuter.{% if plan %} Den nuvarande planen ersätts.{% endif %}</p>
+  </form>
+</details>
+{% endif %}
+{% endblock %}

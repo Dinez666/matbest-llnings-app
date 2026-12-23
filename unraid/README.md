@@ -80,7 +80,7 @@ samma mapp. Filen `hemlig.nyckel` måste med, annars får nycklarna fyllas i på
 ## Skydda data
 
 - Ta med datamappen i er säkerhetskopia av `appdata`. Hur ni återställer står i
-  [README](../README.md#databasen).
+  [Installation och drift](../docs/drift.md#databasen).
 - Öppna Shares, `appdata`, SMB Security Settings och välj No vid Export, eller
   Private vid Security. Annars kan alla på nätverket läsa filerna i mappen.
 - Öppna inte porten mot internet.

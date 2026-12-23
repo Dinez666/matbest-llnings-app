@@ -72,7 +72,8 @@ Därför sparar appen inga butiksinloggningar.
 - **Ingen kryptering på hemmanätet.** Appen använder http, så någon på samma wifi
   kan i teorin läsa lösenordet. Använd ett lösenord som inte används någon
   annanstans. Öppna inte porten mot internet. Vill ni nå appen utifrån, använd
-  en VPN eller en proxy med https, se README.
+  en VPN eller en
+  [proxy med https](drift.md#säkerhet-på-nätverket).
 - **Databasen är inte krypterad**, bara nycklarna i den, och
   krypteringsnyckeln ligger i samma mapp. Den som kommer åt hela mappen `data`
   kan därför läsa allt. Sätt en utgiftsgräns hos AI-leverantören.

@@ -1,39 +1,39 @@
 {% extends "bas.html" %}
-{% block title %}Användare{% endblock %}
+{% block title %}{{ _("Användare") }}{% endblock %}
 {% block content %}
-<h1>Användare</h1>
-<p class="hjalp">Administratörer planerar veckan, godkänner inköpslistan och ändrar inställningar. Familjemedlemmar ser veckan, recepten och erbjudandena, sparar favoriter och använder inköpslistan.</p>
+<h1>{{ _("Användare") }}</h1>
+<p class="hjalp">{{ _("Administratörer planerar veckan, godkänner inköpslistan och ändrar inställningar. Familjemedlemmar ser veckan, recepten och erbjudandena, sparar favoriter och använder inköpslistan.") }}</p>
 {% if error %}<p class="fel" role="alert">{{ error }}</p>{% endif %}
 {% for u in users %}
 <details>
-  <summary>{{ u.namn }} <span class="antal">{{ ROLES[u.roll] }}{% if u.id == user.id %}, du{% endif %}</span></summary>
+  <summary>{{ u.namn }} <span class="antal">{{ _(ROLES[u.roll]) }}{% if u.id == user.id %}{{ _(", du") }}{% endif %}</span></summary>
   <form method="post" class="rad">
     <input type="hidden" name="id" value="{{ u.id }}"><input type="hidden" name="gor" value="roll">
-    <label>Behörighet <select name="roll">{% for key, label in ROLES.items() %}<option value="{{ key }}" {% if key == u.roll %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
-    <button type="submit" class="svag">Ändra</button>
+    <label>{{ _("Behörighet") }} <select name="roll">{% for key, label in ROLES.items() %}<option value="{{ key }}" {% if key == u.roll %}selected{% endif %}>{{ _(label) }}</option>{% endfor %}</select></label>
+    <button type="submit" class="svag">{{ _("Ändra") }}</button>
   </form>
   {% if u.id != user.id %}
   <form method="post" class="rad">
     <input type="hidden" name="id" value="{{ u.id }}"><input type="hidden" name="gor" value="losenord">
-    <label>Nytt lösenord <input type="password" name="losenord" required minlength="8" autocomplete="new-password"></label>
-    <button type="submit" class="svag">Byt</button>
+    <label>{{ _("Nytt lösenord") }} <input type="password" name="losenord" required minlength="8" autocomplete="new-password"></label>
+    <button type="submit" class="svag">{{ _("Byt") }}</button>
   </form>
   <details class="inre">
-    <summary>Ta bort kontot</summary>
+    <summary>{{ _("Ta bort kontot") }}</summary>
     <form method="post"><input type="hidden" name="id" value="{{ u.id }}"><input type="hidden" name="gor" value="ta-bort">
-      <button type="submit">Ta bort {{ u.namn }}</button></form>
+      <button type="submit">{{ _("Ta bort {name}", name=u.namn) }}</button></form>
   </details>
   {% endif %}
 </details>
 {% endfor %}
 <section>
-  <h2>Lägg till</h2>
+  <h2>{{ _("Lägg till") }}</h2>
   <form method="post" class="falt">
     <input type="hidden" name="gor" value="skapa">
-    <label>Namn <input type="text" name="namn" required maxlength="40" autocomplete="off"></label>
-    <label>Lösenord <input type="password" name="losenord" required minlength="8" autocomplete="new-password"></label>
-    <label>Behörighet <select name="roll">{% for key, label in ROLES.items() | reverse %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select></label>
-    <button type="submit">Lägg till</button>
+    <label>{{ _("Namn") }} <input type="text" name="namn" required maxlength="40" autocomplete="off"></label>
+    <label>{{ _("Lösenord") }} <input type="password" name="losenord" required minlength="8" autocomplete="new-password"></label>
+    <label>{{ _("Behörighet") }} <select name="roll">{% for key, label in ROLES.items() | reverse %}<option value="{{ key }}">{{ _(label) }}</option>{% endfor %}</select></label>
+    <button type="submit">{{ _("Lägg till") }}</button>
   </form>
 </section>
 {% endblock %}

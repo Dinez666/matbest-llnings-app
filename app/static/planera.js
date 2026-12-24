@@ -11,9 +11,9 @@ function update() {
     amount.hidden = ![...boxes.querySelectorAll(":checked")].some((input) => days.includes(input.value));
   }
   form.querySelector("button[type=submit]").disabled = !days.length || days.length > max;
-  form.querySelector("#valda-dagar").textContent = !days.length ? "Välj minst en dag. "
-    : days.length > max ? `Högst ${max} dagar åt gången, ni har valt ${days.length}. `
-      : `${days.length} ${days.length === 1 ? "dag vald" : "dagar valda"}. `;
+  form.querySelector("#valda-dagar").textContent = `${!days.length ? translate("Välj minst en dag.")
+    : days.length > max ? translate("Högst {max} dagar åt gången, ni har valt {count}.", { max, count: days.length })
+      : days.length === 1 ? translate("1 dag vald.") : translate("{count} dagar valda.", { count: days.length })} `;
 }
 
 form.addEventListener("change", update);

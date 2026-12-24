@@ -9,6 +9,7 @@ from ..installningar import MEALS
 from ..kalender import plan_dates, plan_entries, with_boxes
 from ..planering import MAX_BOXES, MAX_DAYS
 from ..recept import SITES
+from ..sprak import _
 from ..tid import SWEDEN
 from .gemensamt import ADMIN, go
 
@@ -59,8 +60,9 @@ def routes(app, t, page):
         free = [day for day in bookable(today) if day > today and day.isoformat() not in planned]
         return page(request, "vecka.html", settings=settings, store=t.store(), ai=t.ai.config(), plan=plan, days=by_date(mine),
                     others=by_date(e for e in meals if e not in mine and e["datum"] >= today.isoformat()),
-                    breaks=breaks, unknown=unknown, primat_ready=bool(t.primat.key), today=today, eaten=week.unrated(),
-                    sources=lager.value("receptkallor", ["ai"]), SITES=SITES, dates=bookable(today), planned=planned,
+                    breaks=breaks, unknown=unknown, prices_ready=t.prices_ready(), today=today, eaten=week.unrated(),
+                    sources=lager.value("receptkallor", ["ai"]), SITES=SITES if t.country() == "se" else {},
+                    dates=bookable(today), planned=planned,
                     picked=free[:settings["days"]] if settings else [], day_label=planering.day_label, MAX_DAYS=MAX_DAYS,
                     boxes=lager.value("matlador", 0), box_meal=planering.box_meal(settings), MAX_BOXES=MAX_BOXES)
 
@@ -77,7 +79,7 @@ def routes(app, t, page):
         sources = [source for source in ("ai", *SITES) if source in kalla] or ["ai"]
         lager.set("receptkallor", sources)
         lager.set("matlador", matlador if boxed else 0)
-        job.start("Hämtar erbjudanden", week.make, settings, store, dates, " ".join(onskemal.split())[:300],
+        job.start(_("Hämtar erbjudanden"), week.make, settings, store, dates, " ".join(onskemal.split())[:300],
                   sources, boxed, matlador)
         return go("/")
 
@@ -91,7 +93,7 @@ def routes(app, t, page):
         if not slots:
             return go("/")
         if gor == "byt":
-            job.start("Föreslår nya rätter", week.replace, t.family(), t.store(), plan, slots)
+            job.start(_("Föreslår nya rätter"), week.replace, t.family(), t.store(), plan, slots)
         elif len(slots) == len(plan["ratter"]):
             week.remove(plan)
         else:
@@ -104,7 +106,7 @@ def routes(app, t, page):
         breaks, unknown = week.problems(plan, settings)
         if breaks or unknown:
             return go("/")
-        job.start("Skapar inköpslistan", week.shop, plan, settings, t.store())
+        job.start(_("Skapar inköpslistan"), week.shop, plan, settings, t.store())
         return go("/inkop")
 
     @app.post("/godkann-vara", dependencies=ADMIN)
@@ -131,7 +133,7 @@ def routes(app, t, page):
         if not entry:
             raise HTTPException(404)
         settings = t.family()
-        return page(request, "ratt.html", dish=entry["ratt"], label=f"{planering.day_label(day)} · {MEALS[meal]}", slot=None,
+        return page(request, "ratt.html", dish=entry["ratt"], label=f"{planering.day_label(day)} · {_(MEALS[meal])}", slot=None,
                     breaks=planering.rule_breaks(entry["ratt"], settings) if settings else [])
 
     @app.post("/ratt/{slot}/byt", dependencies=ADMIN)
@@ -146,7 +148,7 @@ def routes(app, t, page):
                                              dish.get("matlador", 0))
             week.change(plan["id"], lambda dishes: [chosen if d["plats"] == slot else d for d in dishes])
         else:
-            job.start("Föreslår en ny rätt", week.replace, settings, t.store(), plan, [slot])
+            job.start(_("Föreslår en ny rätt"), week.replace, settings, t.store(), plan, [slot])
         return go("/")
 
     @app.post("/ratt/{slot}/matlador", dependencies=ADMIN)
@@ -162,7 +164,7 @@ def routes(app, t, page):
 
     @app.post("/ratt/{slot}/favorit")
     def favorite_dish(slot: str):
-        _, dish = get_dish(slot)
+        dish = get_dish(slot)[1]
         if dish["titel"] in {f["titel"] for f in lager.favorites()}:
             lager.remove_favorite(dish["titel"])
         else:

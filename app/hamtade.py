@@ -7,6 +7,7 @@ from pydantic import ValidationError
 from . import allergier, planering, recept
 from .ai import OgiltigtSvar
 from .installningar import EQUIPMENT, EU_ALLERGENS, MEALS, avoided
+from .sprak import _
 
 ATTEMPTS = 3
 CHOICES = 3  # Förslag per måltid, så att det finns reserver när ett recept inte passar.
@@ -61,7 +62,7 @@ def _ask(ai, system, prompt, schema, field):
 
 
 def _choose(ai, settings, slots, candidates, offers, avoid, wish, disliked):
-    lines = [f"{n}. {slug.replace('-', ' ')}" for n, (_, slug) in enumerate(candidates, 1)]
+    lines = [f"{n}. {slug.replace('-', ' ')}" for n, (_site, slug) in enumerate(candidates, 1)]
     parts = [f"Välj {CHOICES} recept till var och en av: "
              + ", ".join(f"{s} ({MEALS[s.split('-')[1]].lower()})" for s in slots) + ".", *_family(settings),
              *planering.family_notes(settings, slots)]
@@ -128,11 +129,11 @@ def suggest(ai, sites, source, settings, slots, rows, avoid, wish="", progress=l
     """Rätter per plats från sajterna. En plats saknas i svaret om inget recept klarade reglerna."""
     offers = planering.offer_lines(rows, 60)
     done, seen, words = {}, set(), _words(rows, wish)
-    for _ in range(ATTEMPTS):
+    for _attempt in range(ATTEMPTS):
         missing = [slot for slot in slots if slot not in done]
         if not missing:
             break
-        progress(f"Letar recept, {len(done)} av {len(slots)} klara")
+        progress(_("Letar recept, {done} av {total} klara", done=len(done), total=len(slots)))
         candidates = source.candidates(sites, {slot.split("-")[1] for slot in missing}, words, seen)
         if not candidates:
             break
@@ -145,14 +146,14 @@ def suggest(ai, sites, source, settings, slots, rows, avoid, wish="", progress=l
                 if option in seen:
                     continue
                 seen.add(option)
-                progress(f"Hämtar recept, {len(done) + len(recipes)} av {len(slots)} klara")
+                progress(_("Hämtar recept, {done} av {total} klara", done=len(done) + len(recipes), total=len(slots)))
                 recipe = source.read(*option)
                 if recipe and not _unsafe(recipe, settings, disliked, used):
                     recipes[slot] = recipe
                     used.add(recipe["titel"].lower())
                     break
         for start in range(0, len(recipes), planering.BATCH):
-            progress(f"Läser recepten, {len(done)} av {len(slots)} klara")
+            progress(_("Läser recepten, {done} av {total} klara", done=len(done), total=len(slots)))
             batch = dict(list(recipes.items())[start:start + planering.BATCH])
             for slot, dish in _interpret(ai, settings, batch).items():
                 if dish and not planering.rule_breaks(dish, settings):

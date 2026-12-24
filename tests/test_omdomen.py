@@ -3,6 +3,7 @@ from datetime import date, datetime, timedelta, timezone
 import pytest
 
 from app import planering
+from app.primat import REGLER
 from app.prisdata import Prisdata, Varusok, with_offers
 from tests.conftest import dish, offer, wait
 from tests.test_mat import plan, prepare
@@ -95,6 +96,8 @@ def test_same_dish(first, second, same):
 
 
 class CountingPrimat:
+    rules = REGLER
+
     def __init__(self, rows):
         self.rows, self.calls = rows, 0
 
@@ -118,7 +121,7 @@ def age(lager, number):
 
 def test_offers_are_reused_until_the_campaigns_change(lager):
     primat = CountingPrimat([offer("A", "Ost", days(3)), offer("B", "Ost", days(3)), offer("Gammal", "Ost", days(-30))])
-    prices = Prisdata(lager, primat)
+    prices = Prisdata(lager, lambda key: primat)
     prices.offers("x")
     age(lager, 4)
     prices.offers("x")

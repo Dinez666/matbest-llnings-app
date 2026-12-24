@@ -9,6 +9,7 @@ import anthropic
 import httpx
 
 from .nycklar import Nycklar
+from .sprak import _
 
 PROVIDERS = {
     "claude": {"name": "Claude (Anthropic)", "env": "ANTHROPIC_API_KEY", "model": "claude-opus-5-6"},
@@ -32,14 +33,15 @@ class OgiltigtSvar(AiFel):
 
 def status_error(status):
     if status in (401, 403):
-        return AiFel("AI-leverantören godkänner inte nyckeln. Kontrollera den under Mer, Nycklar.")
+        return AiFel(_("AI-leverantören godkänner inte nyckeln. Kontrollera den under Mer, Nycklar."))
     if status == 404:
-        return AiFel("AI-modellen hittades inte. Kontrollera modellens namn under AI.")
+        return AiFel(_("AI-modellen hittades inte. Kontrollera modellens namn under AI."))
     if status == 429:
-        return AiFel("AI-leverantören tar inte emot fler anrop just nu, eller så är krediten slut hos leverantören.")
+        return AiFel(_("AI-leverantören tar inte emot fler anrop just nu, eller så är krediten slut hos leverantören."))
     if status >= 500:
-        return AiFel("AI-leverantören har ett tillfälligt fel. Försök igen om en stund.")
-    return AiFel(f"AI-leverantören godtog inte anropet (fel {status}). Kontrollera modellen och krediten hos leverantören.")
+        return AiFel(_("AI-leverantören har ett tillfälligt fel. Försök igen om en stund."))
+    return AiFel(_("AI-leverantören godtog inte anropet (fel {status}). Kontrollera modellen och krediten hos leverantören.",
+                   status=status))
 
 
 class Ai:
@@ -65,12 +67,12 @@ class Ai:
 
     def configure(self, provider, model, budget):
         if provider not in PROVIDERS:
-            raise AiFel("Välj en AI-leverantör.")
+            raise AiFel(_("Välj en AI-leverantör."))
         model = model.strip()
         if model and not re.fullmatch(r"[\w.:/-]{1,80}", model):
-            raise AiFel("Modellens namn innehåller otillåtna tecken.")
+            raise AiFel(_("Modellens namn innehåller otillåtna tecken."))
         if not budget.isdigit() or not 10_000 <= int(budget) <= 50_000_000:
-            raise AiFel("Månadstaket ska vara mellan 10 000 och 50 000 000 token.")
+            raise AiFel(_("Månadstaket ska vara mellan 10 000 och 50 000 000 token."))
         # Ett namn som hör till en annan leverantörs förval följer inte med vid byte.
         others = {p["model"] for key, p in PROVIDERS.items() if key != provider}
         self.lager.set("ai", {"provider": provider, "model": "" if model in others else model, "budget": int(budget)})
@@ -92,9 +94,9 @@ class Ai:
         config = self.config()
         provider = config["provider"]
         if not config["ready"]:
-            raise AiFel(f"{PROVIDERS[provider]['name']} är inte inkopplad. Fyll i nyckeln under Mer, Nycklar.")
+            raise AiFel(_("{name} är inte inkopplad. Fyll i nyckeln under Mer, Nycklar.", name=PROVIDERS[provider]["name"]))
         if provider != "ollama" and self.used() >= config["budget"]:
-            raise AiFel("Månadens tak för AI-användning är nått. En administratör kan höja det under AI.")
+            raise AiFel(_("Månadens tak för AI-användning är nått. En administratör kan höja det under AI."))
         # Ingen fråga behöver en nyckel. Skulle någon klistra in en, till exempel bland önskemålen, stryks den här.
         for secret in self.keys.secrets():
             prompt = prompt.replace(secret, "[borttaget]")
@@ -103,7 +105,7 @@ class Ai:
         try:
             return json.loads(text)
         except (TypeError, ValueError):
-            raise OgiltigtSvar("AI:n svarade inte i rätt format.") from None
+            raise OgiltigtSvar(_("AI:n svarade inte i rätt format.")) from None
 
     def _ask_claude(self, config, system, prompt, schema, max_tokens):
         client = self._claude or anthropic.Anthropic(api_key=self.key("claude"), timeout=TIMEOUT)
@@ -119,27 +121,27 @@ class Ai:
         except anthropic.APIStatusError as error:
             raise status_error(error.status_code) from None
         except anthropic.APIConnectionError:
-            raise AiFel("Det gick inte att nå Claude. Kontrollera internetanslutningen.") from None
+            raise AiFel(_("Det gick inte att nå Claude. Kontrollera internetanslutningen.")) from None
         usage = message.usage
         self._count((usage.input_tokens or 0) + (usage.output_tokens or 0)
                     + (usage.cache_creation_input_tokens or 0) + (usage.cache_read_input_tokens or 0))
         if message.stop_reason == "refusal":
-            raise AiFel("AI:n avböjde förfrågan. Ändra önskemålet och försök igen.")
+            raise AiFel(_("AI:n avböjde förfrågan. Ändra önskemålet och försök igen."))
         if message.stop_reason != "end_turn":
-            raise OgiltigtSvar("AI:ns svar blev inte komplett.")
+            raise OgiltigtSvar(_("AI:ns svar blev inte komplett."))
         return next((block.text for block in reversed(message.content) if block.type == "text"), None)
 
     def _post(self, url, body, key=None):
         try:
             response = self.http.post(url, json=body, headers={"Authorization": f"Bearer {key}"} if key else {})
         except httpx.HTTPError:
-            raise AiFel("Det gick inte att nå AI:n. Kontrollera adressen och anslutningen.") from None
+            raise AiFel(_("Det gick inte att nå AI:n. Kontrollera adressen och anslutningen.")) from None
         if not response.is_success:
             raise status_error(response.status_code)
         try:
             return response.json()
         except ValueError:
-            raise OgiltigtSvar("AI:n svarade inte i rätt format.") from None
+            raise OgiltigtSvar(_("AI:n svarade inte i rätt format.")) from None
 
     def _ask_openai(self, config, system, prompt, schema, max_tokens):
         provider = config["provider"]
@@ -154,9 +156,9 @@ class Ai:
         choice = (answer.get("choices") or [{}])[0]
         message = choice.get("message") or {}
         if message.get("refusal"):
-            raise AiFel("AI:n avböjde förfrågan. Ändra önskemålet och försök igen.")
+            raise AiFel(_("AI:n avböjde förfrågan. Ändra önskemålet och försök igen."))
         if choice.get("finish_reason") != "stop":
-            raise OgiltigtSvar("AI:ns svar blev inte komplett.")
+            raise OgiltigtSvar(_("AI:ns svar blev inte komplett."))
         return message.get("content")
 
     def _ask_ollama(self, config, system, prompt, schema, max_tokens):
@@ -166,5 +168,5 @@ class Ai:
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}],
         })
         if answer.get("done_reason") == "length":
-            raise OgiltigtSvar("AI:ns svar blev inte komplett.")
+            raise OgiltigtSvar(_("AI:ns svar blev inte komplett."))
         return (answer.get("message") or {}).get("content")

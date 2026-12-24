@@ -5,8 +5,9 @@ import threading
 
 from .ai import AiFel
 from .mealie import MealieFel
-from .primat import PrimatError
+from .priskalla import PrisFel
 from .recept import ReceptFel
+from .sprak import _
 
 log = logging.getLogger("uvicorn.error")
 
@@ -31,10 +32,10 @@ class Jobb:
     def _run(self, work, args):
         try:
             work(*args)
-        except (AiFel, MealieFel, PrimatError, ReceptFel) as error:
+        except (AiFel, MealieFel, PrisFel, ReceptFel) as error:
             self.error = str(error)
         except Exception:
             log.exception("Bakgrundsarbetet misslyckades")
-            self.error = "Något gick fel i appen. Detaljerna finns i loggen: docker compose logs"
+            self.error = _("Något gick fel i appen. Detaljerna finns i loggen: docker compose logs")
         finally:
             self.running = False

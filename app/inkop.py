@@ -6,21 +6,26 @@ import math
 import re
 from urllib.parse import urlsplit
 
-from . import allergier, butiker
+from . import allergier, butiker, sprak
 from .installningar import ALLERGENS
 from .skafferi import ENOUGH, compare
+from .sprak import _
 
 NEUTRAL = {"klass", "sverige", "svensk", "svenskt", "svenska", "eko", "ekologisk", "ekologiska", "import", "ca", "st",
-           "pack", "p", "i", "och", "med", "av", "g", "kg", "ml", "l", "cl", "krav"}
-IRREGULAR = {"morötter": "morot", "rödbetor": "rödbeta", "nötter": "nöt"}
+           "pack", "p", "i", "och", "med", "av", "g", "kg", "ml", "l", "cl", "krav",
+           "og", "dansk", "danske", "danmark", "øko", "økologisk", "økologiske", "stk", "pk", "kl", "ps"}
+IRREGULAR = {"morötter": "morot", "rödbetor": "rödbeta", "nötter": "nöt", "gulerødder": "gulerod", "kartofler": "kartoffel",
+             "nødder": "nød", "hk": "hakket"}
 SHOP_SITES = {"www.willys.se", "www.coop.se", "www.hemkop.se", "handlaprivatkund.ica.se", "www.citygross.se"}
 STOCK_WEEKS = 3
 # Ingredienser som butiken skriver på ett annat sätt.
 SHOP_NAMES = {"mjölk": "mellanmjölk", "laktosfri mjölk": "laktosfri mjölkdryck", "smör": "smör normalsaltat",
-              "köttfärs": "nötfärs", "bananer": "banan"}
+              "köttfärs": "nötfärs", "bananer": "banan",
+              "mælk": "letmælk", "hakket kød": "hakket oksekød", "olie": "rapsolie"}
 # Varianter som bara ska väljas när receptet ber om dem.
 VARIANTS = ("glutenfri", "laktosfri", "kokos", "jordnöt", "mandel", "havre", "soja", "växtbaser", "vegansk", "fryst",
-            "pasta", "raps", "risotto", "sötpotatis", "granola", "chili")
+            "pasta", "raps", "risotto", "sötpotatis", "granola", "chili",
+            "laktosefri", "jordnød", "plantebaser", "frost", "frosne", "frossen", "sød kartof", "søde kartof")
 TO_BASE = {"g": ("g", 1), "kg": ("g", 1000), "hg": ("g", 100), "ml": ("ml", 1), "cl": ("ml", 10), "dl": ("ml", 100),
            "l": ("ml", 1000), "st": ("st", 1)}
 
@@ -115,9 +120,9 @@ def options(term, need, unit, rows, allergens=(), other=(), weekly=None):
             ranked.append((score, product))
     if not ranked:
         return []
-    best = max(score for score, _ in ranked)
+    best = max(score for score, _product in ranked)
     ranked.sort(key=lambda r: (r[0] < best - 0.5, not r[1]["sure"], r[1]["price"] if r[0] >= best - 0.5 else -r[0]))
-    return [product for _, product in ranked]
+    return [product for _score, product in ranked]
 
 
 def _key(name, unit):
@@ -145,7 +150,7 @@ def need_text(item):
     need, unit = item["need"], item["unit"]
     if unit in ("g", "ml") and need >= 1000:
         need, unit = need / 1000, {"g": "kg", "ml": "l"}[unit]
-    return f"{need:.4g} {unit}".replace(".", ",")
+    return f"{sprak.number(f'{need:.4g}')} {_(unit)}"
 
 
 def find_products(item, settings, search, choices):
@@ -165,7 +170,7 @@ def build_list(items, settings, search, choices, progress=lambda text: None):
         item["products"], item["searched"] = [], False
         if item["pantry"]:
             continue
-        progress(f"Letar upp varor, {number} av {len(items)}")
+        progress(_("Letar upp varor, {number} av {total}", number=number, total=len(items)))
         find_products(item, settings, search, choices)
     # Samma ordning som butikens avdelningar. Varor utan träff sist.
     items.sort(key=lambda i: (i["pantry"], not i["products"],
@@ -223,4 +228,4 @@ def total(items):
 
 
 def warnings_text(hits):
-    return ", ".join(ALLERGENS.get(hit, hit).lower() for hit in hits)
+    return ", ".join(_(ALLERGENS.get(hit, hit)).lower() for hit in hits)

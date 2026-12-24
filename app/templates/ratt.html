@@ -3,45 +3,45 @@
 {% block content %}
 <p class="hjalp">{{ label }}</p>
 <h1>{{ dish.titel }}</h1>
-{% if breaks %}<div class="fel" role="alert"><p>Stämmer inte med familjens inställningar:</p><ul>{% for b in breaks %}<li>{{ b }}</li>{% endfor %}</ul></div>{% endif %}
+{% if breaks %}<div class="fel" role="alert"><p>{{ _("Stämmer inte med familjens inställningar:") }}</p><ul>{% for b in breaks %}<li>{{ b }}</li>{% endfor %}</ul></div>{% endif %}
 <p>{{ dish.beskrivning }}</p>
-<p class="hjalp">{{ dish.minuter }} min · {{ dish.portioner }} portioner{% if dish.matlador %}, varav {{ dish.matlador }} till matlådor{% endif %}{% for key in dish.utrustning %} · {{ EQUIPMENT.get(key, key) }}{% endfor %}</p>
+<p class="hjalp">{{ _("{count} min", count=dish.minuter) }} · {{ _("{count} portioner", count=dish.portioner) }}{% if dish.matlador %}{{ _(", varav {count} till matlådor", count=dish.matlador) }}{% endif %}{% for key in dish.utrustning %} · {{ _(EQUIPMENT.get(key, key)) }}{% endfor %}</p>
 <section>
-  <h2>Ingredienser</h2>
+  <h2>{{ _("Ingredienser") }}</h2>
   <ul class="ingredienser">{% for i in dish.ingredienser %}<li><strong>{{ i.mangdtext }}</strong> {{ i.vara }}</li>{% endfor %}</ul>
 </section>
 {% if slot and is_admin and not job.running %}
 <form method="post" action="/ratt/{{ slot }}/matlador" class="rad matlador">
-  <label>Matlådor till lunchen dagen efter <select name="antal">{% for n in range(MAX_BOXES + 1) %}<option value="{{ n }}" {% if n == dish.get("matlador", 0) %}selected{% endif %}>{{ n or "Inga" }}</option>{% endfor %}</select></label>
-  <button type="submit" class="svag">Räkna om</button>
+  <label>{{ _("Matlådor till lunchen dagen efter") }} <select name="antal">{% for n in range(MAX_BOXES + 1) %}<option value="{{ n }}" {% if n == dish.get("matlador", 0) %}selected{% endif %}>{{ n or _("Inga") }}</option>{% endfor %}</select></label>
+  <button type="submit" class="svag">{{ _("Räkna om") }}</button>
 </form>
 {% endif %}
 {% if dish.kalla %}
 <section>
-  <h2>Recept från {{ dish.kalla.sajt }}</h2>
-  <p>AI har räknat om mängderna till inköpslistan{% if dish.kalla.portioner != dish.portioner %}, från {{ dish.kalla.portioner }} till {{ dish.portioner }} portioner. Mängder som nämns i stegen gäller originalet{% endif %}. Läs alltid etiketterna vid allergi.</p>
-  <details class="inre"><summary>Ingredienser i originalet</summary><ul class="ingredienser">{% for line in dish.kalla.rader %}<li>{{ line }}</li>{% endfor %}</ul></details>
-  <p><a class="knapp svag" href="{{ dish.kalla.url }}" target="_blank" rel="noopener noreferrer">{{ ikon("open_in_new") }}Öppna originalet</a></p>
+  <h2>{{ _("Recept från {site}", site=dish.kalla.sajt) }}</h2>
+  <p>{% if dish.kalla.portioner != dish.portioner %}{{ _("AI har räknat om mängderna till inköpslistan, från {old} till {new} portioner. Mängder som nämns i stegen gäller originalet.", old=dish.kalla.portioner, new=dish.portioner) }}{% else %}{{ _("AI har räknat om mängderna till inköpslistan.") }}{% endif %} {{ _("Läs alltid etiketterna vid allergi.") }}</p>
+  <details class="inre"><summary>{{ _("Ingredienser i originalet") }}</summary><ul class="ingredienser">{% for line in dish.kalla.rader %}<li>{{ line }}</li>{% endfor %}</ul></details>
+  <p><a class="knapp svag" href="{{ dish.kalla.url }}" target="_blank" rel="noopener noreferrer">{{ ikon("open_in_new") }}{{ _("Öppna originalet") }}</a></p>
 </section>
 {% endif %}
 <section>
-  <h2>Gör så här</h2>
+  <h2>{{ _("Gör så här") }}</h2>
   <ol class="steg">{% for s in dish.steg %}<li>{{ s }}</li>{% endfor %}</ol>
-  {% if dish.bas and dish.bas.portioner != dish.portioner and not dish.kalla %}<p class="hjalp">Mängder som nämns i stegen gäller {{ dish.bas.portioner }} portioner.</p>{% endif %}
+  {% if dish.bas and dish.bas.portioner != dish.portioner and not dish.kalla %}<p class="hjalp">{{ _("Mängder som nämns i stegen gäller {count} portioner.", count=dish.bas.portioner) }}</p>{% endif %}
 </section>
 {% if slot %}
 <div class="rad">
-  <form method="post" action="/ratt/{{ slot }}/favorit"><button type="submit" class="svag">{{ ikon("favorite-fill" if favorite else "favorite") }}{{ "Ta bort från favoriter" if favorite else "Spara som favorit" }}</button></form>
-  {% if is_admin and not job.running %}<form method="post" action="/ratt/{{ slot }}/byt"><button type="submit" class="svag">{{ ikon("autorenew") }}Föreslå en annan rätt</button></form>{% endif %}
+  <form method="post" action="/ratt/{{ slot }}/favorit"><button type="submit" class="svag">{{ ikon("favorite-fill" if favorite else "favorite") }}{{ _("Ta bort från favoriter") if favorite else _("Spara som favorit") }}</button></form>
+  {% if is_admin and not job.running %}<form method="post" action="/ratt/{{ slot }}/byt"><button type="submit" class="svag">{{ ikon("autorenew") }}{{ _("Föreslå en annan rätt") }}</button></form>{% endif %}
 </div>
 {% if is_admin and others and not job.running %}
-<details class="ny"><summary>Byt till en favorit</summary>
-  <form method="post" action="/ratt/{{ slot }}/byt"><ul class="varor">{% for f in others %}<li><span>{{ f.titel }}</span><button class="svag" name="favorit" value="{{ f.id }}" aria-label="Välj {{ f.titel }}">Välj</button></li>{% endfor %}</ul></form>
+<details class="ny"><summary>{{ _("Byt till en favorit") }}</summary>
+  <form method="post" action="/ratt/{{ slot }}/byt"><ul class="varor">{% for f in others %}<li><span>{{ f.titel }}</span><button class="svag" name="favorit" value="{{ f.id }}" aria-label="{{ _("Välj {name}", name=f.titel) }}">{{ _("Välj") }}</button></li>{% endfor %}</ul></form>
 </details>
 {% endif %}
 {% elif dish.id %}
-<form method="post" action="/recept/{{ dish.id }}/ta-bort"><button type="submit" class="svag">Ta bort från favoriter</button></form>
-<form method="post" action="/omdome"><input type="hidden" name="titel" value="{{ dish.titel }}"><input type="hidden" name="fran" value="recept"><button class="svag" name="omdome" value="inte">{{ ikon("thumb_down") }}Inte gott, föreslå inte igen</button></form>
+<form method="post" action="/recept/{{ dish.id }}/ta-bort"><button type="submit" class="svag">{{ _("Ta bort från favoriter") }}</button></form>
+<form method="post" action="/omdome"><input type="hidden" name="titel" value="{{ dish.titel }}"><input type="hidden" name="fran" value="recept"><button class="svag" name="omdome" value="inte">{{ ikon("thumb_down") }}{{ _("Inte gott, föreslå inte igen") }}</button></form>
 {% endif %}
-{% if not dish.kalla %}<p class="hjalp">Receptet är skrivet av AI. Läs alltid etiketterna vid allergi.</p>{% endif %}
+{% if not dish.kalla %}<p class="hjalp">{{ _("Receptet är skrivet av AI. Läs alltid etiketterna vid allergi.") }}</p>{% endif %}
 {% endblock %}

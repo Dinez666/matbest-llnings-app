@@ -57,7 +57,7 @@ Därför sparar appen inga butiksinloggningar.
 - Fem felaktiga försök med samma namn, eller tjugo från samma adress, spärrar
   inloggningen i fem minuter. Högst två lösenord kontrolleras samtidigt, så att
   många försök inte fyller datorns minne.
-- Nycklarna till Primat, AI och Mealie är krypterade i databasen och i
+- Nycklarna till Primat, Prej, AI och Mealie är krypterade i databasen och i
   säkerhetskopiorna. Den hemliga kalenderlänken skrivs inte ut i loggen.
 - Behörigheten kontrolleras på servern för varje sida, och ett test går igenom
   alla adresser.

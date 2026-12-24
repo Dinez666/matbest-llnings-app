@@ -1,35 +1,35 @@
 {% extends "bas.html" %}
 {% set refresh_path = "/" %}
-{% block title %}Veckan{% endblock %}
+{% block title %}{{ _("Veckan") }}{% endblock %}
 {% block content %}
-<h1>Veckan</h1>
+<h1>{{ _("Veckan") }}</h1>
 {% include "_jobb.html" %}
-{% set ready = settings and store and ai.ready and primat_ready %}
+{% set ready = settings and store and ai.ready and prices_ready %}
 {% if not ready %}
 <section>
-  <h2>Kom igång</h2>
+  <h2>{{ _("Kom igång") }}</h2>
   {% if is_admin %}
-  <form method="post" action="/uppstart"><button type="submit" name="gor" value="starta">{{ "Fortsätt guiden" if setup_active else "Starta guiden" }}</button></form>
-  <p class="hjalp">Eller gör stegen var för sig:</p>
+  <form method="post" action="/uppstart"><button type="submit" name="gor" value="starta">{{ _("Fortsätt guiden") if setup_active else _("Starta guiden") }}</button></form>
+  <p class="hjalp">{{ _("Eller gör stegen var för sig:") }}</p>
   <ol class="steg">
-    <li>{% if primat_ready and ai.ready %}Nycklarna är ifyllda{% else %}<a href="/nycklar">Fyll i nycklarna till Primat och en AI</a>{% endif %}</li>
-    <li>{% if settings %}Familjen är ifylld{% else %}<a href="/installningar">Berätta om familjen och köket</a>{% endif %}</li>
-    <li>{% if store %}{{ store.name }} är vald{% else %}<a href="/butik">Välj butik</a>{% endif %}</li>
+    <li>{% if prices_ready and ai.ready %}{{ _("Nycklarna är ifyllda") }}{% else %}<a href="/nycklar">{{ _("Fyll i nycklarna till priserna och en AI") }}</a>{% endif %}</li>
+    <li>{% if settings %}{{ _("Familjen är ifylld") }}{% else %}<a href="/installningar">{{ _("Berätta om familjen och köket") }}</a>{% endif %}</li>
+    <li>{% if store %}{{ _("{name} är vald", name=store.name) }}{% else %}<a href="/butik">{{ _("Välj butik") }}</a>{% endif %}</li>
   </ol>
-  {% else %}<p>En administratör behöver göra klart inställningarna först.</p>{% endif %}
+  {% else %}<p>{{ _("En administratör behöver göra klart inställningarna först.") }}</p>{% endif %}
 </section>
 {% endif %}
 
 {% if eaten %}
 <section>
-  <h2>Hur var maten?</h2>
-  <p class="hjalp">Det som var gott sparas bland recepten. Det som inte var gott föreslås inte igen.</p>
+  <h2>{{ _("Hur var maten?") }}</h2>
+  <p class="hjalp">{{ _("Det som var gott sparas bland recepten. Det som inte var gott föreslås inte igen.") }}</p>
   <ul class="varor">
     {% for e in eaten %}
     <li class="omdome"><span>{{ e.ratt.titel }}</span>
       <form method="post" action="/omdome" class="rad"><input type="hidden" name="titel" value="{{ e.ratt.titel }}">
-        <button class="svag" name="omdome" value="gott" aria-label="{{ e.ratt.titel }} var gott">{{ ikon("thumb_up") }}Gott</button>
-        <button class="svag" name="omdome" value="inte" aria-label="{{ e.ratt.titel }} var inte gott">{{ ikon("thumb_down") }}Inte gott</button></form></li>
+        <button class="svag" name="omdome" value="gott" aria-label="{{ _("{title} var gott", title=e.ratt.titel) }}">{{ ikon("thumb_up") }}{{ _("Gott") }}</button>
+        <button class="svag" name="omdome" value="inte" aria-label="{{ _("{title} var inte gott", title=e.ratt.titel) }}">{{ ikon("thumb_down") }}{{ _("Inte gott") }}</button></form></li>
     {% endfor %}
   </ul>
 </section>
@@ -38,15 +38,15 @@
 {% if plan %}
   {% set can_pick = is_admin and ready and not job.running %}
   {% if breaks %}
-  <div class="fel" role="alert"><p>Det här stämmer inte med familjens inställningar. Byt rätterna innan ni handlar:</p><ul>{% for b in breaks %}<li>{{ b }}</li>{% endfor %}</ul></div>
+  <div class="fel" role="alert"><p>{{ _("Det här stämmer inte med familjens inställningar. Byt rätterna innan ni handlar:") }}</p><ul>{% for b in breaks %}<li>{{ b }}</li>{% endfor %}</ul></div>
   {% endif %}
   {% if unknown %}
   <section id="godkann">
-    <h2>Kontrollera mot allergierna</h2>
-    <p>Appen vet inte säkert vad de här innehåller. Godkänn bara det ni vet är säkert, eller byt rätt.</p>
+    <h2>{{ _("Kontrollera mot allergierna") }}</h2>
+    <p>{{ _("Appen vet inte säkert vad de här innehåller. Godkänn bara det ni vet är säkert, eller byt rätt.") }}</p>
     <ul class="varor">
       {% for name in unknown %}
-      <li><span>{{ name }}</span>{% if is_admin %}<form method="post" action="/godkann-vara"><button class="svag" name="vara" value="{{ name }}" aria-label="Godkänn {{ name }}">Godkänn</button></form>{% endif %}</li>
+      <li><span>{{ name }}</span>{% if is_admin %}<form method="post" action="/godkann-vara"><button class="svag" name="vara" value="{{ name }}" aria-label="{{ _("Godkänn {name}", name=name) }}">{{ _("Godkänn") }}</button></form>{% endif %}</li>
       {% endfor %}
     </ul>
   </section>
@@ -56,32 +56,32 @@
     <h2>{{ day }}</h2>
     <ul class="varor">
       {% for e in meals %}{% set dish = e.ratt %}
-      {% if e.lada %}<li><div><div>Matlåda: {{ dish.titel }}</div><span class="hjalp">Lunch · {{ dish.matlador }} {{ "matlåda" if dish.matlador == 1 else "matlådor" }} från dagen före</span></div></li>
-      {% else %}<li><div><a class="ratt" href="/ratt/{{ dish.plats }}">{{ dish.titel }}</a><span class="hjalp">{{ MEALS[e.maltid] }} · {{ dish.minuter }} min{% if dish.matlador %} · {{ dish.matlador }} {{ "matlåda" if dish.matlador == 1 else "matlådor" }}{% endif %}{% if dish.kalla %} · {{ dish.kalla.sajt }}{% elif plan.kallor and plan.kallor != ["ai"] %} · AI{% endif %}</span></div>
-        {% if can_pick %}<label class="valj"><input type="checkbox" form="valda" name="plats" value="{{ dish.plats }}" aria-label="Välj bort {{ dish.titel }}"></label>{% endif %}</li>{% endif %}
+      {% if e.lada %}<li><div><div>{{ _("Matlåda: {title}", title=dish.titel) }}</div><span class="hjalp">{{ _("Lunch") }} · {{ _("1 matlåda från dagen före") if dish.matlador == 1 else _("{count} matlådor från dagen före", count=dish.matlador) }}</span></div></li>
+      {% else %}<li><div><a class="ratt" href="/ratt/{{ dish.plats }}">{{ dish.titel }}</a><span class="hjalp">{{ _(MEALS[e.maltid]) }} · {{ _("{count} min", count=dish.minuter) }}{% if dish.matlador %} · {{ _("1 matlåda") if dish.matlador == 1 else _("{count} matlådor", count=dish.matlador) }}{% endif %}{% if dish.kalla %} · {{ dish.kalla.sajt }}{% elif plan.kallor and plan.kallor != ["ai"] %} · AI{% endif %}</span></div>
+        {% if can_pick %}<label class="valj"><input type="checkbox" form="valda" name="plats" value="{{ dish.plats }}" aria-label="{{ _("Välj bort {title}", title=dish.titel) }}"></label>{% endif %}</li>{% endif %}
       {% endfor %}
     </ul>
   </section>
   {% endfor %}
   {% if can_pick %}
   <form method="post" action="/veckoplan/valda" id="valda" class="valda">
-    <p class="hjalp">Bocka i de rätter ni inte vill ha. Tar ni bort alla försvinner veckan också från inköpslistan och kalendern.</p>
-    <div class="rad"><button class="svag" name="gor" value="byt">{{ ikon("autorenew") }}Byt ut valda</button><button class="svag" name="gor" value="ta-bort">{{ ikon("delete") }}Ta bort valda</button></div>
+    <p class="hjalp">{{ _("Bocka i de rätter ni inte vill ha. Tar ni bort alla försvinner veckan också från inköpslistan och kalendern.") }}</p>
+    <div class="rad"><button class="svag" name="gor" value="byt">{{ ikon("autorenew") }}{{ _("Byt ut valda") }}</button><button class="svag" name="gor" value="ta-bort">{{ ikon("delete") }}{{ _("Ta bort valda") }}</button></div>
   </form>
   {% endif %}
-  {% if plan.godkand %}<p><a class="knapp" href="/inkop">Till inköpslistan</a></p>
+  {% if plan.godkand %}<p><a class="knapp" href="/inkop">{{ _("Till inköpslistan") }}</a></p>
   {% elif is_admin and not job.running %}
-    {% if breaks or unknown %}<p class="hjalp">Inköpslistan kan skapas när punkterna ovan är lösta.</p>
-    {% else %}<form method="post" action="/veckoplan/godkann"><button type="submit">Godkänn och skapa inköpslista</button></form>{% endif %}
-  {% elif not job.running %}<p class="hjalp">Planen är ett förslag tills en administratör har godkänt den.</p>{% endif %}
-{% elif ready and not is_admin and not others and not job.running %}<p>Ingen vecka är planerad än.</p>{% endif %}
+    {% if breaks or unknown %}<p class="hjalp">{{ _("Inköpslistan kan skapas när punkterna ovan är lösta.") }}</p>
+    {% else %}<form method="post" action="/veckoplan/godkann"><button type="submit">{{ _("Godkänn och skapa inköpslista") }}</button></form>{% endif %}
+  {% elif not job.running %}<p class="hjalp">{{ _("Planen är ett förslag tills en administratör har godkänt den.") }}</p>{% endif %}
+{% elif ready and not is_admin and not others and not job.running %}<p>{{ _("Ingen vecka är planerad än.") }}</p>{% endif %}
 
 {% if others %}
 <details class="ny"{% if not plan %} open{% endif %}>
-  <summary>Redan planerat</summary>
+  <summary>{{ _("Redan planerat") }}</summary>
   <ul class="varor">
     {% for day, meals in others %}{% for e in meals %}
-    <li><div>{% if e.lada %}<div>Matlåda: {{ e.ratt.titel }}</div>{% else %}<a class="ratt" href="/maltid/{{ e.datum }}/{{ e.maltid }}">{{ e.ratt.titel }}</a>{% endif %}<span class="hjalp">{{ day }} · {{ MEALS[e.maltid] }}</span></div></li>
+    <li><div>{% if e.lada %}<div>{{ _("Matlåda: {title}", title=e.ratt.titel) }}</div>{% else %}<a class="ratt" href="/maltid/{{ e.datum }}/{{ e.maltid }}">{{ e.ratt.titel }}</a>{% endif %}<span class="hjalp">{{ day }} · {{ _(MEALS[e.maltid]) }}</span></div></li>
     {% endfor %}{% endfor %}
   </ul>
 </details>
@@ -89,40 +89,40 @@
 
 {% if is_admin and ready and not job.running %}
 <details {% if not plan %}open{% endif %} class="ny">
-  <summary>{{ "Planera fler dagar" if plan or others else "Planera veckan" }}</summary>
+  <summary>{{ _("Planera fler dagar") if plan or others else _("Planera veckan") }}</summary>
   <form method="post" action="/veckoplan" class="falt" id="planera" data-max="{{ MAX_DAYS }}">
     <fieldset>
-      <legend>Vilka dagar ska planeras?</legend>
+      <legend>{{ _("Vilka dagar ska planeras?") }}</legend>
       <div class="kalender">
-        {% for name in ("Mån", "Tis", "Ons", "Tors", "Fre", "Lör", "Sön") %}<span class="veckodag" aria-hidden="true">{{ name }}</span>{% endfor %}
+        {% for name in ("Mån", "Tis", "Ons", "Tors", "Fre", "Lör", "Sön") %}<span class="veckodag" aria-hidden="true">{{ _(name) }}</span>{% endfor %}
         {% for day in dates %}
-        <label{% if day == today %} class="idag"{% endif %}><input type="checkbox" name="dag" value="{{ day }}" aria-label="{{ day_label(day) }}{% if day | string in planned %}, har redan mat{% endif %}" {% if day in picked %}checked{% endif %} {% if day < today %}disabled{% endif %}><span>{{ day.day }}<small>{% if day.day == 1 or loop.first %}{{ ("jan", "feb", "mars", "apr", "maj", "juni", "juli", "aug", "sep", "okt", "nov", "dec")[day.month - 1] }}{% endif %}</small>{% if day | string in planned %}<i></i>{% endif %}</span></label>
+        <label{% if day == today %} class="idag"{% endif %}><input type="checkbox" name="dag" value="{{ day }}" aria-label="{{ _("{day}, har redan mat", day=day_label(day)) if day | string in planned else day_label(day) }}" {% if day in picked %}checked{% endif %} {% if day < today %}disabled{% endif %}><span>{{ day.day }}<small>{% if day.day == 1 or loop.first %}{{ ("jan", "feb", "mars", "apr", "maj", "juni", "juli", "aug", "sep", "okt", "nov", "dec")[day.month - 1] | _t }}{% endif %}</small>{% if day | string in planned %}<i></i>{% endif %}</span></label>
         {% endfor %}
       </div>
-      <p class="hjalp">Välj upp till {{ MAX_DAYS }} dagar, även med uppehåll emellan.{% if planned %} En prick betyder att dagen redan har mat. Väljer ni den ändå byts maten ut när ni godkänner.{% endif %}</p>
+      <p class="hjalp">{{ _("Välj upp till {count} dagar, även med uppehåll emellan.", count=MAX_DAYS) }}{% if planned %} {{ _("En prick betyder att dagen redan har mat. Väljer ni den ändå byts maten ut när ni godkänner.") }}{% endif %}</p>
     </fieldset>
-    <label>Önskemål <input type="text" name="onskemal" maxlength="300" placeholder="fredagsmys, gärna soppa en dag" autocomplete="off"></label>
+    <label>{{ _("Önskemål") }} <input type="text" name="onskemal" maxlength="300" placeholder="{{ _('fredagsmys, gärna soppa en dag') }}" autocomplete="off"></label>
     {% if box_meal %}
     {% set family = settings.adults + settings.children %}
     <fieldset id="lador">
-      <legend>Vilka dagar ska {{ box_meal }}en också ge matlåda till lunchen dagen efter?</legend>
+      <legend>{{ _("Vilka dagar ska middagen också ge matlåda till lunchen dagen efter?") if box_meal == "middag" else _("Vilka dagar ska lunchen också ge matlåda till lunchen dagen efter?") }}</legend>
       <div class="val">
         {% for day in dates if day >= today %}<label><input type="checkbox" name="lada" value="{{ day }}" {% if boxes %}checked{% endif %}><span>{{ day_label(day) }}</span></label>{% endfor %}
       </div>
     </fieldset>
-    <label id="antal">Matlådor per {{ box_meal }} <select name="matlador">{% for n in range(1, MAX_BOXES + 1) %}<option value="{{ n }}" {% if n == (boxes or [family, MAX_BOXES] | min) %}selected{% endif %}>{{ n }}</option>{% endfor %}</select></label>
-    {% if "lunch" in settings.meals %}<p class="hjalp">Med minst {{ family }} matlådor får alla i familjen, och då planeras ingen annan lunch dagen efter.</p>{% endif %}
+    <label id="antal">{{ _("Matlådor per middag") if box_meal == "middag" else _("Matlådor per lunch") }} <select name="matlador">{% for n in range(1, MAX_BOXES + 1) %}<option value="{{ n }}" {% if n == (boxes or [family, MAX_BOXES] | min) %}selected{% endif %}>{{ n }}</option>{% endfor %}</select></label>
+    {% if "lunch" in settings.meals %}<p class="hjalp">{{ _("Med minst {count} matlådor får alla i familjen, och då planeras ingen annan lunch dagen efter.", count=family) }}</p>{% endif %}
     {% endif %}
-    <fieldset>
-      <legend>Varifrån ska recepten komma?</legend>
+    {% if SITES %}<fieldset>
+      <legend>{{ _("Varifrån ska recepten komma?") }}</legend>
       <div class="val">
-        <label><input type="checkbox" name="kalla" value="ai" {% if "ai" in sources %}checked{% endif %}><span>AI skapar dem</span></label>
+        <label><input type="checkbox" name="kalla" value="ai" {% if "ai" in sources %}checked{% endif %}><span>{{ _("AI skapar dem") }}</span></label>
         {% for key, site in SITES.items() %}<label><input type="checkbox" name="kalla" value="{{ key }}" {% if key in sources %}checked{% endif %}><span>{{ site.name }}</span></label>{% endfor %}
       </div>
-      <p class="hjalp">Välj en eller flera. Finns inget recept som passar allergier och köksutrustning skapar AI:n ett i stället.</p>
-    </fieldset>
-    <button type="submit">Föreslå måltider</button>
-    <p class="hjalp"><span id="valda-dagar"></span>Det tar några minuter.{% if plan and not plan.godkand %} Förslaget ovan ersätts.{% elif plan %} Godkända dagar ligger kvar under Redan planerat, men inköpslistan byts ut när ni godkänner de nya dagarna. Handla därför klart först.{% endif %}</p>
+      <p class="hjalp">{{ _("Välj en eller flera. Finns inget recept som passar allergier och köksutrustning skapar AI:n ett i stället.") }}</p>
+    </fieldset>{% endif %}
+    <button type="submit">{{ _("Föreslå måltider") }}</button>
+    <p class="hjalp"><span id="valda-dagar"></span>{{ _("Det tar några minuter.") }}{% if plan and not plan.godkand %} {{ _("Förslaget ovan ersätts.") }}{% elif plan %} {{ _("Godkända dagar ligger kvar under Redan planerat, men inköpslistan byts ut när ni godkänner de nya dagarna. Handla därför klart först.") }}{% endif %}</p>
   </form>
 </details>
 <script src="/static/planera.js?v={{ STATIC }}" defer></script>

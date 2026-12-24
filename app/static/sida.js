@@ -1,3 +1,7 @@
+// Texterna på familjens språk, från bas.html.
+const texts = JSON.parse(document.querySelector("main").dataset.texter);
+const translate = (text, values = {}) => (texts[text] ?? text).replace(/\{(\w+)\}/g, (_, name) => values[name]);
+
 // Följer ett pågående arbete och visar det nya när det är klart, utan att störa den som skriver.
 let typing = false;
 document.addEventListener("input", () => { typing = true; });
@@ -13,7 +17,7 @@ function refresh(text) {
     note.className = "notis";
     note.setAttribute("role", "status");
     link.href = address || location.pathname;
-    link.textContent = "Visa det nya";
+    link.textContent = translate("Visa det nya");
     note.append(`${text} `, link);
     document.querySelector("h1").after(note);
   }
@@ -28,7 +32,7 @@ async function follow() {
       const { running, text } = await response.json();
       if (!running) {
         job.closest(".notis").remove();
-        return refresh("Klart.");
+        return refresh(translate("Klart."));
       }
       job.textContent = `${text} …`;
     }

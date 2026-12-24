@@ -20,14 +20,19 @@ inköpslista med priser. Appen körs i Docker hemma hos er och öppnas i mobilen
 4. **Handla.** Bocka av tillsammans i affären, eller öppna varorna hos butiken och
    beställ på nätet.
 
-Butiker: Willys, Coop, Hemköp, ICA och City Gross.
+Butiker i Sverige: Willys, Coop, Hemköp, ICA och City Gross.
+Butiker i Danmark: Netto, Rema 1000, BilkaToGo, Meny, Spar, Min Købmand och Nemlig.
+365discount, SuperBrugsen, Kvickly, Brugsen och Lidl har bara erbjudanden.
+
+Språk: svenska, danska, norska, finska, isländska och engelska.
 
 ## Kom igång
 
 Du behöver:
 
 - [Docker](https://docs.docker.com/get-started/get-docker/) på en dator eller server hemma
-- en gratis nyckel från [Primat](https://primat.nu/konto), som ger butiker och priser
+- en gratis nyckel som ger butiker och priser: från [Primat](https://primat.nu/konto)
+  för svenska butiker eller [Prej](https://prej.dk/api) för danska
 - en AI: Claude, OpenAI, Gemini eller en egen modell i [Ollama](https://ollama.com).
   Leverantörerna tar normalt betalt per användning, och ett abonnemang på deras
   chattapp räcker inte.
@@ -69,7 +74,7 @@ något.
 
 - Gemensam lista med antal förpackningar och ungefärlig summa
 - Förslag på att köpa extra när hållbara varor är på extrapris
-- Länk till varje vara hos butiken. Appen
+- Länk till varje vara hos butiken, i Sverige. Appen
   [loggar aldrig in där åt er](docs/bestallning.md).
 
 <p>
@@ -116,7 +121,8 @@ har sparat finns kvar.
 ## Licens
 
 Koden har [MIT-licensen](LICENSE). Prisdata från
-[primat.nu](https://primat.nu) och recepten från Arla och Köket omfattas inte.
+[primat.nu](https://primat.nu) och [Prej](https://prej.dk) och recepten från Arla
+och Köket omfattas inte.
 Ikonerna är
 [Material Symbols](https://github.com/google/material-design-icons) av Google,
 Apache License 2.0.

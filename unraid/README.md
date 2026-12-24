@@ -17,15 +17,16 @@ Låt de andra fälten stå som de är.
 
 **I appen**, i guiden som startar när det första kontot är skapat
 
-1. **Nycklar**: en nyckel från Primat, som krävs och är gratis på
-   [primat.nu/konto](https://primat.nu/konto). Och minst en AI:
+1. **Nycklar**: en gratis nyckel för priserna, från
+   [Primat](https://primat.nu/konto) för svenska butiker eller
+   [Prej](https://prej.dk/api) för danska. Och minst en AI:
    [Claude](https://platform.claude.com/settings/keys),
    [OpenAI](https://platform.openai.com/api-keys),
    [Gemini](https://aistudio.google.com/apikey) eller en egen Ollama. Kör ni
    Ollama på samma Unraid är adressen `http://host.docker.internal:11434`.
 2. **AI**: vilken AI som ska användas.
 3. **Familjen**: antal vuxna och barn, måltider, köksutrustning och allergier.
-4. **Butik**: ort, postnummer eller butikens namn.
+4. **Butik**: land, och sedan ort, postnummer eller butikens namn. I Danmark en kedja.
 5. **Kopplingar**, om ni vill: adressen till Mealie, till exempel
    `http://192.168.1.10:9925`, och en nyckel från er profil där. Länken till Home
    Assistant finns också här.

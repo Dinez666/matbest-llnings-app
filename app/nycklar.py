@@ -3,8 +3,11 @@
 import os
 import re
 
+from .sprak import _
+
 FIELDS = {
-    "PRIMAT_API_KEY": {"name": "Primat", "about": "Butiker och priser. Gratis.", "link": "https://primat.nu/konto"},
+    "PRIMAT_API_KEY": {"name": "Primat", "about": "Svenska butiker och priser. Gratis.", "link": "https://primat.nu/konto"},
+    "PREJ_API_KEY": {"name": "Prej", "about": "Danska butiker och priser. Gratis för privat bruk.", "link": "https://prej.dk/api"},
     "ANTHROPIC_API_KEY": {"name": "Claude", "about": "AI. Betalas per användning.",
                           "link": "https://platform.claude.com/settings/keys"},
     "OPENAI_API_KEY": {"name": "OpenAI", "about": "AI. Betalas per användning.",
@@ -39,13 +42,14 @@ class Nycklar:
         for name in FIELDS:
             value = (values.get(name) or "").strip()
             if value and not re.fullmatch(r"[\x21-\x7e]{8,500}", value):
-                raise NyckelFel(f"Nyckeln till {FIELDS[name]['name']} ser inte rätt ut. Kopiera den en gång till.")
+                raise NyckelFel(_("Nyckeln till {name} ser inte rätt ut. Kopiera den en gång till.",
+                                  name=FIELDS[name]["name"]))
             if value:
                 changes[name] = value
         if OLLAMA in values:
             address = values[OLLAMA].strip().rstrip("/")
             if address and not re.fullmatch(r"https?://[\w.-]+(:\d{1,5})?(/[\w./-]*)?", address):
-                raise NyckelFel("Skriv hela adressen till Ollama, till exempel http://192.168.1.10:11434.")
+                raise NyckelFel(_("Skriv hela adressen till Ollama, till exempel http://192.168.1.10:11434."))
             changes[OLLAMA] = address
         self.lager.set("nycklar", {**self.lager.value("nycklar", {}), **changes})
         return changes

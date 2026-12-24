@@ -3,7 +3,7 @@
 [Till README](../README.md)
 
 [Allergier](#allergier) · [Veckan och inköpslistan](#veckan-och-inköpslistan) ·
-[Skafferiet](#skafferiet) · [Butik och priser](#butik-och-priser) · [AI och recept](#ai-och-recept)
+[Skafferiet](#skafferiet) · [Butik och priser](#butik-och-priser) · [Språk](#språk) · [AI och recept](#ai-och-recept)
 
 ## Allergier
 
@@ -47,8 +47,9 @@ aldrig ett klartecken. **Inget av detta ersätter etiketten. Läs den alltid.**
   <img src="bilder/butik.png" width="32%" alt="Sökning efter butik på ort">
 </p>
 
-- Sök butik på ort, postnummer eller namn.
-- Priserna kommer från [Primat](https://primat.nu) och gäller butikernas e-handel.
+- Välj land och sök sedan butik på ort, postnummer eller namn. I Danmark väljer ni
+  en kedja, eftersom priserna där gäller hela kedjan.
+- De svenska priserna kommer från [Primat](https://primat.nu) och gäller butikernas e-handel.
   En del butiker har bara erbjudanden i prisdatan. Då hittas färre varor.
 - Gratisnivån ger 2 000 rader per dygn. En stor butik kan ha omkring 800
   erbjudanden, så appen sparar dem och hämtar på nytt först när en fjärdedel har
@@ -60,6 +61,26 @@ aldrig ett klartecken. **Inget av detta ersätter etiketten. Läs den alltid.**
   kl. 22, med det som är över av dagens kvot. Den lämnar 300 rader. Datorn behöver
   vara på då. Annars finns knappen Hämta priser nu under Rea, där det också står
   när prislistan är fullt uppdaterad.
+
+**Danmark.** Priserna kommer från [Prej](https://prej.dk). Nyckeln är gratis för
+privat bruk och ger 25 anrop per dygn, som börjar om vid midnatt UTC, alltså kl. 01
+på vintern och 02 på sommaren.
+
+- Ett anrop kan söka 20 varor eller förnya priset på 500. Därför söker appen många
+  varor på en gång.
+- Efter kl. 22 fylls prislistan på med vanliga danska varor och alla priser förnyas.
+  Appen lämnar 8 anrop åt er.
+- Danska varor har ingen länk att beställa från, och recept från Arla och Köket
+  finns bara för svenska butiker.
+
+## Språk
+
+- Språket väljs under Mer och gäller hela familjen.
+- Varorna heter alltid som i butiken, så att de går att hitta och kontrollera.
+- Recepten skrivs på appens språk. På finska och isländska skrivs de på butikens
+  språk, eftersom allergispärrarna bara läser svenska, danska, norska och engelska.
+- Egna ord under allergier skriver ni på butikens språk. Appen påminner om det när
+  ni byter land.
 
 ## AI och recept
 

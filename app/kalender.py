@@ -5,6 +5,7 @@ import secrets
 from datetime import date, datetime, timedelta, timezone
 
 from .installningar import MEALS
+from .sprak import _
 from .tid import SWEDEN
 
 TIMES = {"frukost": "07:30", "lunch": "12:00", "middag": "17:30"}
@@ -50,7 +51,7 @@ def with_boxes(entries):
 
 
 def entry_title(entry):
-    return ("Matlåda: " if entry.get("lada") else "") + entry["ratt"]["titel"]
+    return _("Matlåda: {title}", title=entry["ratt"]["titel"]) if entry.get("lada") else entry["ratt"]["titel"]
 
 
 class KalenderFel(Exception):
@@ -78,7 +79,7 @@ class Kalender:
 
     def set_times(self, times):
         if any(not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", times.get(meal, "")) for meal in MEALS):
-            raise KalenderFel("Skriv tiderna som 17:30.")
+            raise KalenderFel(_("Skriv tiderna som 17:30."))
         self.lager.set("maltidstider", {meal: times[meal] for meal in MEALS})
 
     def entries(self):
@@ -118,36 +119,38 @@ class Kalender:
 
         return {
             "idag": on(today), "imorgon": on(today + timedelta(days=1)),
-            "vecka": [{"datum": e["datum"], "maltid": MEALS[e["maltid"]], "ratt": entry_title(e),
+            "vecka": [{"datum": e["datum"], "maltid": _(MEALS[e["maltid"]]), "ratt": entry_title(e),
                        "minuter": 0 if e.get("lada") else e["ratt"]["minuter"], "recept": e.get("lank")} for e in found],
         }
 
     def ics(self, use_links=True):
         """use_links är falskt när Mealie är frånkopplat. Då visas recepten i stället för länkarna."""
-        _, saved = self.lager.get("kalender")
+        saved = self.lager.get("kalender")[1]
         stamp = (saved or datetime.now(timezone.utc)).strftime("%Y%m%dT%H%M%SZ")
         times = self.times()
         lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Matbeställning//SV", "CALSCALE:GREGORIAN",
-                 "X-WR-CALNAME:Mat", "REFRESH-INTERVAL;VALUE=DURATION:PT1H", "X-PUBLISHED-TTL:PT1H"]
+                 f"X-WR-CALNAME:{_('Mat')}", "REFRESH-INTERVAL;VALUE=DURATION:PT1H", "X-PUBLISHED-TTL:PT1H"]
         for entry in with_boxes(self.entries()):
             dish, link = entry["ratt"], entry.get("lank") if use_links else None
             hour, minute = map(int, times[entry["maltid"]].split(":"))
             local = datetime.combine(date.fromisoformat(entry["datum"]), datetime.min.time(), SWEDEN)
             begins = local.replace(hour=hour, minute=minute).astimezone(timezone.utc)
             if link:
-                recipe = [f"Recept i Mealie: {link}"]
+                recipe = [_("Recept i Mealie: {url}", url=link)]
             else:  # Utan Mealie får receptet plats i själva inlägget.
                 recipe = [*(f"- {i['mangdtext']} {i['vara']}" for i in dish["ingredienser"]), "",
                           *(f"{n}. {step}" for n, step in enumerate(dish["steg"], 1))]
             if dish.get("kalla"):
-                recipe += ["", f"Från {dish['kalla']['sajt']}: {dish['kalla']['url']}"]
-            text = "\n".join([f"{dish['minuter']} min, {dish['portioner']} portioner"
-                              + (f", varav {dish['matlador']} till matlådor" if dish.get("matlador") else ""), "", *recipe])
+                recipe += ["", _("Från {site}: {url}", site=dish["kalla"]["sajt"], url=dish["kalla"]["url"])]
+            about = _("{minutes} min, {count} portioner", minutes=dish["minuter"], count=dish["portioner"])
+            if dish.get("matlador"):
+                about += _(", varav {count} till matlådor", count=dish["matlador"])
+            text = "\n".join([about, "", *recipe])
             if entry.get("lada"):
-                text, link = "Matlåda från dagen före.", None
+                text, link = _("Matlåda från dagen före."), None
             lines += ["BEGIN:VEVENT", f"UID:{entry['datum']}-{entry['maltid']}@matbestallning", f"DTSTAMP:{stamp}",
                       f"DTSTART:{begins:%Y%m%dT%H%M%SZ}", f"DTEND:{begins + timedelta(hours=1):%Y%m%dT%H%M%SZ}",
-                      f"SUMMARY:{_escape(MEALS[entry['maltid']] + ': ' + entry_title(entry))}",
+                      f"SUMMARY:{_escape(_(MEALS[entry['maltid']]) + ': ' + entry_title(entry))}",
                       f"DESCRIPTION:{_escape(text)}", "TRANSP:TRANSPARENT",
                       *([f"URL:{link}"] if link else []), "END:VEVENT"]
         lines.append("END:VCALENDAR")

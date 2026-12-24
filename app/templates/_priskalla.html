@@ -1,0 +1,2 @@
+{% if land == "dk" %}{{ _("Data fra {source}. Priserna gäller hela kedjan och kan skilja sig från hyllan i er butik.", source=('<a href="https://prej.dk">Prej</a>' | safe)) }}
+{%- else %}{{ _("Prisdata från {source}. Priserna gäller butikens e-handel och kan skilja sig från hyllan.", source=('<a href="https://primat.nu">primat.nu</a>' | safe)) }}{% endif %}

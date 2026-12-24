@@ -4,9 +4,10 @@ import uuid
 
 from . import hamtade, inkop, planering
 from .mealie import MealieFel
-from .primat import PrimatError
 from .prisdata import Varusok, current
+from .priskalla import PrisFel
 from .recept import SITES
+from .sprak import _
 
 HISTORY = 40  # Så många rätter bakåt undviks när nya föreslås.
 
@@ -39,7 +40,7 @@ class Veckan:
         return breaks, unknown
 
     def approve_ingredient(self, name, plan, settings):
-        _, unknown = self.problems(plan, settings)
+        unknown = self.problems(plan, settings)[1]
         if name in unknown:
             self.lager.set("godkanda", {"for": planering.fingerprint(settings),
                                         "varor": sorted(self._approved(settings) | {name.lower()})})
@@ -63,7 +64,8 @@ class Veckan:
         """Rätter från de valda källorna. Med både AI och sajter får de varannan måltid."""
         t, offers, disliked = self.t, current(rows), self.disliked()
         settings = {**settings, "hemma": [row["namn"] for row in t.pantry.all() if row["kvar"] != 0]}
-        chosen = [source for source in sources if source in SITES]
+        # Arla och Köket är svenska, och deras ingredienser går inte att söka efter i en dansk butik.
+        chosen = [source for source in sources if source in SITES and settings["land"] == "se"]
         fetched = {}
         if chosen:
             wanted = slots[::2] if "ai" in sources else slots
@@ -71,7 +73,7 @@ class Veckan:
         rest = [slot for slot in slots if slot not in fetched]
         if rest:  # Även måltider där inget recept från sajterna klarade allergierna.
             avoid = [*avoid, *(dish["titel"] for dish in fetched.values())]
-            prices = inkop.price_lines(Varusok(self.lager, t.primat, store["key"]), settings, planering.PRICE_LIMIT)
+            prices = inkop.price_lines(Varusok(self.lager, t.source(store["key"]), store["key"]), settings, planering.PRICE_LIMIT)
             for dish in planering.suggest(t.ai, settings, rest, offers, avoid, favorites, wish, t.job.progress, disliked, prices):
                 fetched[dish["plats"]] = dish
         return [fetched[slot] for slot in slots]
@@ -81,9 +83,9 @@ class Veckan:
 
     def make(self, settings, store, dates, wish, sources, boxed=(), boxes=0):
         """dates är dagarna som ska planeras. boxed är de av dem som ska ge matlådor till dagen efter."""
-        rows, _, error = self.t.prices.offers(store["key"])
+        rows, _saved, error = self.t.prices.offers(store["key"])
         if rows is None:
-            raise PrimatError(error)
+            raise PrisFel(error)
         history = self.lager.value("historik", [])
         favorites = [f["titel"] for f in self.lager.favorites()][:20]
         start = min(dates)
@@ -96,7 +98,7 @@ class Veckan:
         self._remember(history, dishes)
 
     def replace(self, settings, store, plan, slots):
-        rows, _, _ = self.t.prices.offers(store["key"])
+        rows = self.t.prices.offers(store["key"])[0]
         history = self.lager.value("historik", [])
         avoid = list(dict.fromkeys(history + [d["titel"] for d in plan["ratter"]]))
         settings = {**settings, "matlador": {d["plats"]: d.get("matlador", 0) for d in plan["ratter"]}}
@@ -110,10 +112,11 @@ class Veckan:
     def shop(self, plan, settings, store):
         """Gör inköpslistan och skickar veckan vidare till kalendern och Mealie."""
         t, lager = self.t, self.lager
-        search, choices = Varusok(lager, t.primat, store["key"]), lager.value("varuval", {}).get(store["key"], {})
+        search, choices = Varusok(lager, t.source(store["key"]), store["key"]), lager.value("varuval", {}).get(store["key"], {})
         items = inkop.combine(plan["ratter"])
         t.pantry.mark(items, plan["id"])
-        search.prepare(inkop.shop_name(item["name"]) for item in items if not item["pantry"])
+        # Kan flera varor sökas i samma anrop tas basvarorna med, ifall de visar sig vara slut.
+        search.prepare(inkop.shop_name(item["name"]) for item in items if not item["pantry"] or search.rules.together > 1)
         try:
             items = inkop.build_list(items, settings, search, choices, t.job.progress)
             if lager.value("inkopsinfo", {}).get("plan") == plan["id"]:
@@ -129,12 +132,12 @@ class Veckan:
             lager.set("plan", {**now, "godkand": True})
             t.calendar.publish(plan)
         if search.error:
-            t.job.error = f"Listan är klar, men en del varor eller priser kunde inte hämtas. {search.error}"
+            t.job.error = _("Listan är klar, men en del varor eller priser kunde inte hämtas. {error}", error=search.error)
         if t.mealie.ready:
             try:
                 self.send(plan)
             except MealieFel as error:
-                t.job.error = " ".join(filter(None, [t.job.error, f"Planen kom inte in i Mealie. {error}"]))
+                t.job.error = " ".join(filter(None, [t.job.error, _("Planen kom inte in i Mealie. {error}", error=error)]))
         t.labels.check(items, settings["allergens"], t.job.progress)
 
     def send(self, plan):
@@ -150,4 +153,4 @@ class Veckan:
             self.lager.set("inkopsinfo", {})
         dates = t.calendar.withdraw(plan)
         if dates and t.mealie.ready:
-            t.job.start("Tar bort veckan ur Mealie", t.mealie.withdraw, dates)
+            t.job.start(_("Tar bort veckan ur Mealie"), t.mealie.withdraw, dates)

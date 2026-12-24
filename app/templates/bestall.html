@@ -1,29 +1,29 @@
 {% extends "bas.html" %}
 {% from "_bock.html" import bock, allergener %}
-{% block title %}Beställ på nätet{% endblock %}
+{% block title %}{{ _("Beställ på nätet") }}{% endblock %}
 {% block content %}
-{% set shop = CHAINS.get(info.kedja, "butiken") %}
-<h1>Beställ hos {{ shop }}</h1>
+{% set shop = SHOPS.get(info.kedja) or _("butiken") %}
+<h1>{{ _("Beställ hos {shop}", shop=shop) }}</h1>
 {% if items %}
 <ol class="steg">
-  <li>Logga in hos {{ shop }} och välj {{ info.butik }} eller hemleverans.</li>
-  <li>Öppna varorna en i taget, lägg dem i varukorgen och bocka av här.</li>
-  <li>Kontrollera varukorgen och betala hos {{ shop }}.</li>
+  <li>{{ _("Logga in hos {shop} och välj {store} eller hemleverans.", shop=shop, store=info.butik) }}</li>
+  <li>{{ _("Öppna varorna en i taget, lägg dem i varukorgen och bocka av här.") }}</li>
+  <li>{{ _("Kontrollera varukorgen och betala hos {shop}.", shop=shop) }}</li>
 </ol>
-<p class="hjalp">Appen loggar aldrig in åt er och ser varken lösenord eller betalning. Priser och utbud kan skilja sig hos {{ shop }}.</p>
-{% if allergies %}<p class="fel">Läs innehållet på varans sida innan ni lägger den i varukorgen. En vara kan också bytas ut vid leverans, så läs etiketten även hemma.</p>{% endif %}
+<p class="hjalp">{{ _("Appen loggar aldrig in åt er och ser varken lösenord eller betalning. Priser och utbud kan skilja sig hos {shop}.", shop=shop) }}</p>
+{% if allergies %}<p class="fel">{{ _("Läs innehållet på varans sida innan ni lägger den i varukorgen. En vara kan också bytas ut vid leverans, så läs etiketten även hemma.") }}</p>{% endif %}
 <ul class="varor lista kort">
   {% for i in items %}{% set p = i.products[0] %}
   <li class="{{ "klar" if i.done }}">{{ bock(i, "bestall") }}
     <div class="vara"><strong>{{ p.count }} × {{ p.name }}</strong>{% if p.brand or p.package %}<br><span class="hjalp">{{ [p.brand, p.package] | select | join(", ") }}</span>{% endif %}{{ allergener(i) }}</div>
-    <a class="ikonknapp" href="{{ p.link }}" target="_blank" rel="noopener noreferrer" aria-label="Öppna {{ p.name }} hos {{ shop }}">{{ ikon("open_in_new") }}</a>
+    <a class="ikonknapp" href="{{ p.link }}" target="_blank" rel="noopener noreferrer" aria-label="{{ _("Öppna {name} hos {shop}", name=p.name, shop=shop) }}">{{ ikon("open_in_new") }}</a>
   </li>
   {% endfor %}
 </ul>
-{% else %}<p>Det finns inga varor med länk till butiken. Skapa inköpslistan på nytt genom att godkänna veckan.</p>{% endif %}
+{% else %}<p>{{ _("Det finns inga varor med länk till butiken. Skapa inköpslistan på nytt genom att godkänna veckan.") }}</p>{% endif %}
 {% if others %}
-<section><h2>Sök upp själv</h2><ul class="varor lista">{% for i in others %}<li class="{{ "klar" if i.done }}">{{ bock(i, "bestall") }}<div class="vara">{{ i.name }} <span class="hjalp">{{ i | behov }}</span>{{ allergener(i) }}</div></li>{% endfor %}</ul></section>
+<section><h2>{{ _("Sök upp själv") }}</h2><ul class="varor lista">{% for i in others %}<li class="{{ "klar" if i.done }}">{{ bock(i, "bestall") }}<div class="vara">{{ i.name }} <span class="hjalp">{{ i | behov }}</span>{{ allergener(i) }}</div></li>{% endfor %}</ul></section>
 {% endif %}
-<p><a href="/inkop">Till inköpslistan</a></p>
+<p><a href="/inkop">{{ _("Till inköpslistan") }}</a></p>
 <script src="/static/inkop.js?v={{ STATIC }}" data-version="{{ version }}" defer></script>
 {% endblock %}

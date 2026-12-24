@@ -1,8 +1,10 @@
 """Första kontot, inloggning, lösenord och användare."""
 
-from fastapi import Form, HTTPException, Request
+from fastapi import Form, HTTPException, Query, Request
 
+from .. import sprak
 from ..konton import SESSION_DAYS, KontoFel
+from ..sprak import _
 from .gemensamt import ADMIN, SETUP, go
 
 COOKIE = "matapp"
@@ -20,14 +22,21 @@ def routes(app, t, page):
         return response
 
     @app.get("/start")
-    def first_start(request: Request):
-        return go("/") if accounts.any() else page(request, "start.html", error=None, name="")
+    def first_start(request: Request, sprak_: str = Query("", alias="sprak")):
+        if accounts.any():
+            return go("/")
+        # Innan det finns ett konto får besökaren välja språk. Från början gäller webbläsarens.
+        if sprak_ in sprak.LANGUAGES or t.lager.value(sprak.KEY) is None:
+            chosen = sprak_ if sprak_ in sprak.LANGUAGES else sprak.preferred(request.headers.get("accept-language"))
+            t.lager.set(sprak.KEY, chosen)
+            sprak.use(chosen)
+        return page(request, "start.html", error=None, name="")
 
     @app.post("/start")
     def create_first(request: Request, namn: str = Form(""), losenord: str = Form(""), igen: str = Form("")):
         try:
             if losenord != igen:
-                raise KontoFel("Lösenorden är inte likadana.")
+                raise KontoFel(_("Lösenorden är inte likadana."))
             accounts.create(namn, losenord, "admin", first=True)
             t.lager.set("uppstart", True)
             return set_session(request, namn, losenord, SETUP[0][1])

@@ -63,7 +63,7 @@ def test_every_raw_allergen_is_covered_by_its_own_list():
 
 def test_no_form_of_a_raw_allergen_is_let_through():
     """Mandlarna är lika farliga som mandel för den som inte tål nötter."""
-    endings = ("", "n", "en", "et", "na", "arna", "orna", "erna", "ar", "or", "er", "a", "s")
+    endings = ("", "n", "en", "et", "na", "arna", "orna", "erna", "ar", "or", "er", "a", "s", "erne", "ene", "ne", "e")
     missed = {(word, key) for raw in allergier.RAW for key, pattern in allergier.PATTERNS.items() if pattern.search(raw)
               for base in (raw, allergier._stem(raw)) for word in (base + ending for ending in endings)
               if allergier.judge(word, [key])[0] == "känd"}

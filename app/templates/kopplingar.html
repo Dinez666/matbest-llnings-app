@@ -1,48 +1,48 @@
 {% extends "bas.html" %}
 {% set refresh_path = "/kopplingar" %}
-{% block title %}Kopplingar{% endblock %}
+{% block title %}{{ _("Kopplingar") }}{% endblock %}
 {% block content %}
-<h1>Kopplingar</h1>
+<h1>{{ _("Kopplingar") }}</h1>
 {% include "_jobb.html" %}
 {% if notice %}<p class="notis" role="status">{{ notice }}</p>{% endif %}
 {% if error %}<p class="fel" role="alert">{{ error }}</p>{% endif %}
-<p class="hjalp">Godkända veckor syns här. {% if planned %}{{ planned }} {{ "måltid" if planned == 1 else "måltider" }} är på gång.{% else %}Ingen kommande måltid är godkänd än.{% endif %}</p>
+<p class="hjalp">{{ _("Godkända veckor syns här.") }} {% if planned %}{{ _("1 måltid är på gång.") if planned == 1 else _("{count} måltider är på gång.", count=planned) }}{% else %}{{ _("Ingen kommande måltid är godkänd än.") }}{% endif %}</p>
 <section>
-  <h2>Kalender</h2>
-  <p>Prenumerera på den här länken i ett kalenderprogram. Varje måltid får en händelse {% if mealie.ready %}med en länk till receptet i Mealie{% else %}med hela receptet{% endif %}.</p>
-  <label class="text">Kalenderlänk <input type="text" value="{{ address }}.ics" readonly></label>
-  <p class="hjalp">Den som har länken kan se vad ni äter, så dela den bara inom familjen. Den fungerar bara på hemmanätet. Google Kalender hämtar från internet och når den därför inte.</p>
+  <h2>{{ _("Kalender") }}</h2>
+  <p>{% if mealie.ready %}{{ _("Prenumerera på den här länken i ett kalenderprogram. Varje måltid får en händelse med en länk till receptet i Mealie.") }}{% else %}{{ _("Prenumerera på den här länken i ett kalenderprogram. Varje måltid får en händelse med hela receptet.") }}{% endif %}</p>
+  <label class="text">{{ _("Kalenderlänk") }} <input type="text" value="{{ address }}.ics" readonly></label>
+  <p class="hjalp">{{ _("Den som har länken kan se vad ni äter, så dela den bara inom familjen. Den fungerar bara på hemmanätet. Google Kalender hämtar från internet och når den därför inte.") }}</p>
   <form method="post" action="/kopplingar/tider" class="tider">
-    {% for key, label in MEALS.items() %}<label>{{ label }} <input type="time" name="{{ key }}" value="{{ times[key] }}" required></label>{% endfor %}
-    <button type="submit" class="svag">Spara tider</button>
+    {% for key, label in MEALS.items() %}<label>{{ _(label) }} <input type="time" name="{{ key }}" value="{{ times[key] }}" required></label>{% endfor %}
+    <button type="submit" class="svag">{{ _("Spara tider") }}</button>
   </form>
-  <details class="inre"><summary>Byt ut länken</summary>
-    <form method="post" action="/kopplingar/ny-lank"><p>Alla som prenumererar måste då lägga in den nya länken.</p><button type="submit" class="svag">Skapa ny länk</button></form>
+  <details class="inre"><summary>{{ _("Byt ut länken") }}</summary>
+    <form method="post" action="/kopplingar/ny-lank"><p>{{ _("Alla som prenumererar måste då lägga in den nya länken.") }}</p><button type="submit" class="svag">{{ _("Skapa ny länk") }}</button></form>
   </details>
 </section>
 <section>
-  <h2>Home Assistant</h2>
+  <h2>{{ _("Home Assistant") }}</h2>
   <ol class="steg">
-    <li>Öppna Inställningar, Enheter och tjänster och lägg till integrationen Remote Calendar.</li>
-    <li>Kalla den Mat och klistra in kalenderlänken ovan.</li>
-    <li>Lägg ett kalenderkort på en instrumentpanel och välj Mat.</li>
+    <li>{{ _("Öppna Inställningar, Enheter och tjänster och lägg till integrationen Remote Calendar.") }}</li>
+    <li>{{ _("Kalla den Mat och klistra in kalenderlänken ovan.") }}</li>
+    <li>{{ _("Lägg ett kalenderkort på en instrumentpanel och välj Mat.") }}</li>
   </ol>
-  <p class="hjalp">Home Assistant hämtar kalendern en gång per dygn. I README finns en automation som hämtar oftare, och en sensor för dagens middag.</p>
-  <label class="text">Länk för sensorn <input type="text" value="{{ address }}.json" readonly></label>
+  <p class="hjalp">{{ _("Home Assistant hämtar kalendern en gång per dygn. I README finns en automation som hämtar oftare, och en sensor för dagens middag.") }}</p>
+  <label class="text">{{ _("Länk för sensorn") }} <input type="text" value="{{ address }}.json" readonly></label>
 </section>
 <section>
-  <h2>Mealie</h2>
-  <p>När ni godkänner en vecka läggs recepten och måltiderna in i Mealie. Måltider som ni själva har lagt in där rörs inte.</p>
+  <h2>{{ _("Mealie") }}</h2>
+  <p>{{ _("När ni godkänner en vecka läggs recepten och måltiderna in i Mealie. Måltider som ni själva har lagt in där rörs inte.") }}</p>
   <form method="post" action="/kopplingar/mealie" class="falt">
-    <label>Adress <input type="text" inputmode="url" name="adress" value="{{ mealie.url }}" placeholder="http://192.168.1.10:9925" required autocomplete="off" autocapitalize="none" spellcheck="false"></label>
-    <label>Nyckel <input type="password" name="nyckel" placeholder="{{ "Sparad. Fyll bara i för att byta." if mealie.ready }}" {% if not mealie.ready %}required{% endif %} autocomplete="new-password"></label>
-    <p class="hjalp">Skapa nyckeln i Mealie, i er profil under API-nycklar. Den visas aldrig här igen.</p>
-    <button type="submit">Spara och prova</button>
+    <label>{{ _("Adress") }} <input type="text" inputmode="url" name="adress" value="{{ mealie.url }}" placeholder="http://192.168.1.10:9925" required autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+    <label>{{ _("Nyckel") }} <input type="password" name="nyckel" placeholder="{{ _("Sparad. Fyll bara i för att byta.") if mealie.ready }}" {% if not mealie.ready %}required{% endif %} autocomplete="new-password"></label>
+    <p class="hjalp">{{ _("Skapa nyckeln i Mealie, i er profil under API-nycklar. Den visas aldrig här igen.") }}</p>
+    <button type="submit">{{ _("Spara och prova") }}</button>
   </form>
   {% if mealie.ready %}
-  {% if approved and not job.running %}<form method="post" action="/kopplingar/mealie/skicka" class="skicka"><button type="submit" class="svag">Skicka veckan nu</button></form>{% endif %}
-  <details class="inre"><summary>Koppla från Mealie</summary>
-    <form method="post" action="/kopplingar/mealie/koppla-fran"><p>Nyckeln tas bort ur appen. Det som redan finns i Mealie ligger kvar.</p><button type="submit" class="svag">Koppla från</button></form>
+  {% if approved and not job.running %}<form method="post" action="/kopplingar/mealie/skicka" class="skicka"><button type="submit" class="svag">{{ _("Skicka veckan nu") }}</button></form>{% endif %}
+  <details class="inre"><summary>{{ _("Koppla från Mealie") }}</summary>
+    <form method="post" action="/kopplingar/mealie/koppla-fran"><p>{{ _("Nyckeln tas bort ur appen. Det som redan finns i Mealie ligger kvar.") }}</p><button type="submit" class="svag">{{ _("Koppla från") }}</button></form>
   </details>
   {% endif %}
 </section>

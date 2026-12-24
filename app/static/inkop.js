@@ -20,7 +20,7 @@ forms.forEach((form) => {
       const response = await fetch(form.action, { method: "POST", body: new URLSearchParams({ klar: done ? "1" : "0" }) });
       if (response.status === 404) {
         show(form, !done);
-        refresh("Listan har ändrats.");
+        refresh(translate("Listan har ändrats."));
       } else if (!response.ok || new URL(response.url).pathname !== "/inkop") throw new Error();
     } catch {
       show(form, !done);
@@ -37,7 +37,7 @@ function alertOnce() {
   text.id = "offline";
   text.className = "fel";
   text.setAttribute("role", "alert");
-  text.textContent = "Det gick inte att spara. Kontrollera anslutningen och försök igen.";
+  text.textContent = translate("Det gick inte att spara. Kontrollera anslutningen och försök igen.");
   document.querySelector("h1").after(text);
 }
 
@@ -49,7 +49,7 @@ async function sync() {
     const state = await response.json();
     document.querySelector("#offline")?.remove();
     // Någon har lagt till, bytt eller gjort om listan. Då stämmer inte raderna på den här sidan längre.
-    if (state.version !== version) return refresh("Listan har ändrats.");
+    if (state.version !== version) return refresh(translate("Listan har ändrats."));
     forms.forEach((form) => {
       if (!form.dataset.busy && form.dataset.id in state.klara) show(form, state.klara[form.dataset.id]);
     });

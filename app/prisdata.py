@@ -1,18 +1,16 @@
-"""Sparar det som hämtas från Primat, så att så lite som möjligt av dagskvoten går åt."""
+"""Sparar det som hämtas från Primat och Prej, så att så lite som möjligt av dagskvoten går åt."""
 
 import threading
 from datetime import datetime, timedelta, timezone
 
 from . import inkop, installningar
-from .primat import PrimatError
+from .priskalla import PrisFel
 from .tid import SWEDEN
 
 OFFERS_MAX_AGE = timedelta(days=7)
 EXPIRED_SHARE = 0.25  # När så stor del av erbjudandena har gått ut har butiken troligen bytt kampanjer.
 NAMES_MAX_AGE = timedelta(days=60)  # Sedan görs sökningen om, så att nya varor kommer med.
-PRICE_MAX_AGE = timedelta(days=14)  # Äldre priser förnyas innan de används.
-REFRESH_AFTER = timedelta(days=7)  # Så gamla priser förnyas i förväg.
-NO_HITS_MAX_AGE = timedelta(days=1)  # Ett tomt svar kostar inga rader, så det kan provas igen.
+EMPTY_MAX_AGE = timedelta(days=7)  # Så länge sparas en sökning utan träffar.
 USED_WITHIN = timedelta(days=45)
 PRODUCTS_PER_TERM = 2  # Så många av de bästa varorna får nytt pris. Resten är alternativ under Byt vara.
 
@@ -31,7 +29,7 @@ def with_offers(row, offers, now):
     """En sparad vara med dagens kampanjpris, taget från de sparade erbjudandena."""
     prices, offer = row.get("prices") or {}, offers.get(row["product_id"])
     if offer:
-        prices = {**prices, "regular": offer.get("price"), "member": offer.get("member_price"),
+        prices = {**prices, "regular": offer.get("current_price", offer.get("price")), "member": offer.get("member_price"),
                   "multiprice": {"price": offer.get("multi_price"), "quantity": offer.get("multi_count")},
                   "member_multiprice": {"price": offer.get("member_multi_price"),
                                         "quantity": offer.get("member_multi_count")}}
@@ -42,8 +40,9 @@ def with_offers(row, offers, now):
 
 
 class Prisdata:
-    def __init__(self, lager, primat):
-        self.lager, self.primat, self._fetching = lager, primat, threading.Lock()
+    def __init__(self, lager, source):
+        """source(store_key) är tjänsten som butikens priser kommer från."""
+        self.lager, self.source, self._fetching = lager, source, threading.Lock()
 
     def _is_fresh(self, rows, saved, now):
         if saved.astimezone(SWEDEN).date() == now.astimezone(SWEDEN).date():
@@ -66,8 +65,8 @@ class Prisdata:
             if saved and not force and self._is_fresh(rows, saved, now):
                 return rows, saved, None
             try:
-                fresh = self.primat.offers(store_key)
-            except PrimatError as error:
+                fresh = self.source(store_key).offers(store_key)
+            except PrisFel as error:
                 return rows, saved, str(error)
             self.lager.set(key, fresh)
             return fresh, now, None
@@ -82,8 +81,8 @@ class Varusok:
 
     _saving = threading.Lock()
 
-    def __init__(self, lager, primat, store_key):
-        self.lager, self.primat, self.store_key = lager, primat, store_key
+    def __init__(self, lager, source, store_key):
+        self.lager, self.source, self.rules, self.store_key = lager, source, source.rules, store_key
         self.key, self.now, self.error, self.changed = f"sok:{store_key}", datetime.now(timezone.utc), "", {}
         self.saved = self._load()
         self.offers = {row["product_id"]: row for row in current(lager.value(f"erbjudanden:{store_key}"), self.now)
@@ -94,7 +93,7 @@ class Varusok:
     def _load(self):
         """tid är prisernas ålder och sokt är när sökningen gjordes."""
         return {term: hit for term, hit in self.lager.value(self.key, {}).items()
-                if self._age(hit.get("sokt") or hit["tid"]) < (NAMES_MAX_AGE if hit["varor"] else REFRESH_AFTER)}
+                if self._age(hit.get("sokt") or hit["tid"]) < (NAMES_MAX_AGE if hit["varor"] else EMPTY_MAX_AGE)}
 
     def _age(self, moment):
         return self.now - datetime.fromisoformat(moment)
@@ -102,16 +101,20 @@ class Varusok:
     def _set(self, term, **changes):
         self.saved[term] = self.changed[term] = {**self.saved.get(term, {}), **changes}
 
-    def fetch(self, term):
-        """Söker på nytt. Returnerar antalet rader som gick åt."""
+    def fetch(self, *terms):
+        """Söker på nytt. Returnerar hur mycket av kvoten som gick åt."""
         try:
-            rows = self.primat.search(term, self.store_key)
-        except PrimatError as error:
+            if self.rules.together > 1:
+                found = self.source.search_many(terms, self.store_key)
+            else:
+                found = {term: self.source.search(term, self.store_key) for term in terms}
+        except PrisFel as error:
             self.error = str(error)
             return 0
         now = self.now.isoformat()
-        self._set(term, tid=now, sokt=now, varor=rows)
-        return len(rows)
+        for term, rows in found.items():
+            self._set(term, tid=now, sokt=now, varor=rows)
+        return self.rules.cost(len(terms), 0, 0) if self.rules.together > 1 else sum(map(len, found.values()))
 
     def _to_refresh(self, term):
         """De varor som sannolikt hamnar på listan: de bästa träffarna och det familjen har valt själv."""
@@ -120,17 +123,17 @@ class Varusok:
         return {p["id"] for p in best[:PRODUCTS_PER_TERM]} | {r["product_id"] for r in rows} & self.chosen
 
     def refresh(self, terms, limit=None):
-        """Hämtar bara nya priser på kända varor, högst limit stycken. Returnerar antalet rader som gick åt."""
+        """Hämtar bara nya priser på kända varor, för högst limit av kvoten. Returnerar hur mycket som gick åt."""
         ids, included = {}, []
         for term in terms:
             wanted = dict.fromkeys([*ids, *sorted(self._to_refresh(term))])
-            if limit is not None and len(wanted) > limit:
+            if limit is not None and self.rules.cost(0, len(wanted), 0) > limit:
                 break
             ids = wanted
             included.append(term)
         try:
-            found = self.primat.known(self.store_key, list(ids)) if ids else {}
-        except PrimatError as error:
+            found = self.source.known(self.store_key, list(ids)) if ids else {}
+        except PrisFel as error:
             self.error = str(error)
             return 0
         for term, hit in list(self.saved.items()):
@@ -139,20 +142,29 @@ class Varusok:
                 rows = [found.get(row["product_id"], row) for row in hit["varor"]
                         if row["product_id"] in found or row["product_id"] not in ids]
                 self._set(term, varor=rows, **({"tid": self.now.isoformat()} if term in included else {}))
-        return len(found)
+        return self.rules.cost(0, len(found), 0)
 
     def prepare(self, terms):
-        """Förnyar gamla priser i ett enda anrop innan listan byggs."""
-        old = [term for term in dict.fromkeys(t.lower() for t in terms)
-               if term in self.saved and self.saved[term]["varor"] and self._age(self.saved[term]["tid"]) >= PRICE_MAX_AGE]
+        """Förnyar gamla priser i ett enda anrop innan listan byggs, och söker upp nya varor tillsammans om det går."""
+        terms = list(dict.fromkeys(t.lower() for t in terms))
+        old = [term for term in terms if term in self.saved and self.saved[term]["varor"]
+               and self._age(self.saved[term]["tid"]) >= self.rules.price_max_age]
         if old:
             self.refresh(old)
+        if self.rules.together > 1:
+            missing = [term for term in terms if self._must_search(term)]
+            for start in range(0, len(missing), self.rules.together):
+                if not self.error:
+                    self.fetch(*missing[start:start + self.rules.together])
+
+    def _must_search(self, term):
+        hit = self.saved.get(term)
+        return not hit or (not hit["varor"] and self._age(hit["tid"]) >= self.rules.no_hits_max_age)
 
     def __call__(self, term):
-        """Butikens varor, eller None när Primat inte svarar."""
+        """Butikens varor, eller None när pristjänsten inte svarar."""
         term = term.lower()
-        hit = self.saved.get(term)
-        if not hit or (not hit["varor"] and self._age(hit["tid"]) >= NO_HITS_MAX_AGE):
+        if self._must_search(term):
             if not self.error:
                 self.fetch(term)
             if term not in self.saved:
@@ -168,7 +180,7 @@ class Varusok:
         used = [term for term, hit in self.saved.items() if hit.get("anvand") and self._age(hit["anvand"]) < USED_WITHIN]
         terms = list(dict.fromkeys([*used, *common]))
         return (terms, [t for t in terms if t not in self.saved],
-                [t for t in terms if t in self.saved and self._age(self.saved[t]["tid"]) > REFRESH_AFTER])
+                [t for t in terms if t in self.saved and self._age(self.saved[t]["tid"]) > self.rules.refresh_after])
 
     def save(self):
         """Sparar bara det som har ändrats, så att två samtidiga sökningar inte skriver över varandra."""

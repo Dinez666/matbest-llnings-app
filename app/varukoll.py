@@ -7,6 +7,7 @@ from datetime import datetime, timedelta, timezone
 import httpx
 
 from . import allergier
+from .sprak import _
 
 URL = "https://world.openfoodfacts.org/api/v2/product/{}.json"
 KEY = "streckkoder"
@@ -61,7 +62,8 @@ class Varukoll:
         saved = self._saved()
         codes = [code for code in dict.fromkeys(map(_code, items)) if code and code not in saved]
         for number, code in enumerate(codes, 1):
-            progress(f"Listan är klar att använda. Kontrollerar allergener, {number} av {len(codes)}")
+            progress(_("Listan är klar att använda. Kontrollerar allergener, {number} av {total}", number=number,
+                       total=len(codes)))
             if number > 1:
                 time.sleep(self.pause)
             self._look_up(code)

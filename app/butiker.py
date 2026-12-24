@@ -6,9 +6,10 @@ from collections import defaultdict
 
 NEARBY_KM = 15
 MAX_RESULTS = 80
-FIRST = ("kött", "fisk", "frukt", "mejeri", "ost", "vegetariskt", "fryst")
+FIRST = ("kött", "kød", "fisk", "frukt", "frugt", "mejeri", "ost", "vegetariskt", "fryst", "frost")
 # Ordgränsen gör att "djur" inte tar bort "Fisk & Skaldjur".
-NOT_FOOD = re.compile(r"\b(?:skönhet|hygien|hem &|städ|djur|blommor|barn|fritid|tobak|kiosk)")
+NOT_FOOD = re.compile(r"\b(?:skönhet|hygien|hem &|städ|djur|blommor|barn|fritid|tobak|kiosk|"
+                      r"husholdning|personlig|dyremad|baby|bolig|elektronik|legetøj|tøj|have &)")
 
 
 def distance_km(a, b):

@@ -6,25 +6,29 @@ from . import allergier
 
 # Varor som räknas som samma sak hemma, till exempel spaghetti och penne.
 GROUPS = {
-    "Pasta": r"(?:snabb|fullkorns)?(?:pasta|makaroner|spaghetti)|spagetti|penne|fusilli|tagliatelle|rigatoni|farfalle|linguine",
-    "Ris": r"(?:jasmin|basmati|fullkorns|långkorns)?ris",
-    "Olja": r"(?:oliv|raps|mat|solros)?olja",
+    "Pasta": r"(?:snabb|fullkorns)?(?:pasta|makaroner|makaroni|spaghetti)|spagetti|"
+             r"penne|fusilli|tagliatelle|rigatoni|farfalle|linguine",
+    "Ris": r"(?:jasmin|basmati|fullkorns|långkorns|risotto)?ris",
+    "Olja": r"(?:oliv|raps|mat|solros)?olja|(?:oliven|raps|solsikke|mad)?olie",
     "Salt": r"(?:havs|fling|bords)?salt",
-    "Peppar": r"(?:svart|vit)?peppar",
-    "Socker": r"(?:strö)?socker",
-    "Vetemjöl": r"vetemjöl",
-    "Vinäger": r"\w*vinäger",
-    "Senap": r"\w*senap",
-    "Sojasås": r"soja(?:sås)?",
-    "Buljong": r"\w*buljong(?:tärning(?:ar)?|fond|pulver)?",
-    "Krossade tomater": r"krossade tomater",
+    "Peppar": r"(?:svart|vit)?peppar|(?:sort|hvid)?peber",
+    "Socker": r"(?:strö)?socker|(?:rør)?sukker",
+    "Vetemjöl": r"vetemjöl|hvedemel",
+    "Vinäger": r"\w*vinäger|\w*eddike",
+    "Senap": r"\w*senap|\w*sennep",
+    "Sojasås": r"soja(?:sås|sovs|sauce)?",
+    "Buljong": r"\w*buljong(?:tärning(?:ar)?|fond|pulver)?|\w*bouillon(?:terning(?:er)?|pulver)?",
+    "Krossade tomater": r"krossade tomater|hakkede tomater",
 }
 # Fler varor som håller länge och därför är värda att köpa extra av på kampanj.
 DURABLE = re.compile(r"nudlar|bulgur|couscous|quinoa|matvete|linser|kikärt|bönor|majs\b|mjöl\b|gryn\b|ströbröd|ketchup|"
-                     r"krydd|sirap|honung|tomatpuré|passerade|kokosmjölk|tonfisk|risoni|lasagneplattor|ris\b|müsli")
-FRESH = re.compile(r"färsk|fryst|frysta|haricots|gröna bönor|sockerärt|kokt|pastasallad|gris\b")
+                     r"krydd|sirap|honung|tomatpuré|passerade|kokosmjölk|tonfisk|risoni|lasagneplattor|ris\b|müsli|"
+                     r"nudler|kikært|bønner|mel\b|rasp\b|honning|tomatkoncentrat|kokosmælk|tun\b|lasagneplader|mysli")
+FRESH = re.compile(r"färsk|fryst|frysta|haricots|gröna bönor|sockerärt|kokt|pastasallad|gris\b|frisk|frost|frosne|"
+                   r"frossen|grønne bønner|sukkerært|kogt|pastasalat|friske?")
 SPECIAL = re.compile(r"\w+fri(?:a|tt)?\b|vegansk")  # Glutenfri pasta får aldrig bytas mot vanlig.
-DESCRIPTIONS = {"torkad", "torkade", "torkat", "malen", "mald", "malet", "hel", "hela", "grov", "fin", "neutral"}
+DESCRIPTIONS = {"torkad", "torkade", "torkat", "malen", "mald", "malet", "hel", "hela", "grov", "fin", "neutral",
+                "tørret", "tørrede", "stødt", "groft"}
 COMMON = [*GROUPS, "Ketchup", "Havregryn", "Tomatpuré", "Kokosmjölk", "Paprikapulver", "Oregano", "Timjan", "Curry",
           "Spiskummin", "Kanel"]
 ENOUGH = 0.9  # Så stor del av behovet räcker, eftersom mängderna är ungefärliga.

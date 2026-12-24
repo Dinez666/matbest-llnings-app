@@ -1,24 +1,24 @@
 {% extends "bas.html" %}
-{% block title %}Skafferiet{% endblock %}
+{% block title %}{{ _("Skafferiet") }}{% endblock %}
 {% block content %}
-<h1>Skafferiet</h1>
-<p>Det som finns här köps inte in igen. Appen lägger till basvaror när ni bockar av dem på inköpslistan och räknar ner efter varje vecka.</p>
+<h1>{{ _("Skafferiet") }}</h1>
+<p>{{ _("Det som finns här köps inte in igen. Appen lägger till basvaror när ni bockar av dem på inköpslistan och räknar ner efter varje vecka.") }}</p>
 {% if rows %}
-<ul class="varor kort">{% for r in rows %}<li class="fraga"><div class="vara">{{ r.namn }}<br><span class="hjalp">{% if r.mangd is none %}Finns hemma, mängden är inte ifylld.{% else %}Ni har ungefär {{ {"need": r.mangd, "unit": r.enhet} | behov }}.{% endif %}{% if r.behov %} Veckan behöver {{ {"need": r.behov, "unit": r.enhet} | behov }}{% if r.mangd is not none and r.behov > r.mangd %}, så det saknas {{ {"need": r.behov - r.mangd, "unit": r.enhet} | behov }}{% endif %}.{% endif %}</span>
-    <details class="inre"><summary>{{ "Ange mängd" if r.mangd is none else "Ändra mängd" }}</summary>
+<ul class="varor kort">{% for r in rows %}<li class="fraga"><div class="vara">{{ _(r.namn) }}<br><span class="hjalp">{% if r.mangd is none %}{{ _("Finns hemma, mängden är inte ifylld.") }}{% else %}{{ _("Ni har ungefär {have}.", have={"need": r.mangd, "unit": r.enhet} | behov) }}{% endif %}{% if r.behov %} {% if r.mangd is not none and r.behov > r.mangd %}{{ _("Veckan behöver {need}, så det saknas {missing}.", need={"need": r.behov, "unit": r.enhet} | behov, missing={"need": r.behov - r.mangd, "unit": r.enhet} | behov) }}{% else %}{{ _("Veckan behöver {need}.", need={"need": r.behov, "unit": r.enhet} | behov) }}{% endif %}{% endif %}</span>
+    <details class="inre"><summary>{{ _("Ange mängd") if r.mangd is none else _("Ändra mängd") }}</summary>
       <form method="post" action="/skafferi/mangd" class="rad"><input type="hidden" name="nyckel" value="{{ r.nyckel }}">
-        <label>Mängd <input type="text" inputmode="decimal" name="mangd" value="{{ r.mangd | round | int if r.mangd else "" }}" pattern="[0-9 ]+([.,][0-9]+)?" autocomplete="off"></label>
-        <label class="enhet">Enhet <select name="enhet">{% for unit in UNITS %}<option {% if unit == r.enhet %}selected{% endif %}>{{ unit }}</option>{% endfor %}</select></label>
-        <button class="svag" aria-label="Spara mängden {{ r.namn }}">Spara</button></form>
+        <label>{{ _("Mängd") }} <input type="text" inputmode="decimal" name="mangd" value="{{ r.mangd | round | int if r.mangd else "" }}" pattern="[0-9 ]+([.,][0-9]+)?" autocomplete="off"></label>
+        <label class="enhet">{{ _("Enhet") }} <select name="enhet">{% for unit in UNITS %}<option value="{{ unit }}" {% if unit == r.enhet %}selected{% endif %}>{{ _(unit) }}</option>{% endfor %}</select></label>
+        <button class="svag" aria-label="{{ _("Spara mängden {name}", name=_(r.namn)) }}">{{ _("Spara") }}</button></form>
     </details></div>
-  <form method="post" action="/skafferi/slut"><button class="svag" name="nyckel" value="{{ r.nyckel }}" aria-label="{{ r.namn }} är slut">Slut</button></form></li>{% endfor %}</ul>
-{% else %}<p class="hjalp">Inget är sparat än.</p>{% endif %}
+  <form method="post" action="/skafferi/slut"><button class="svag" name="nyckel" value="{{ r.nyckel }}" aria-label="{{ _("{name} är slut", name=_(r.namn)) }}">{{ _("Slut") }}</button></form></li>{% endfor %}</ul>
+{% else %}<p class="hjalp">{{ _("Inget är sparat än.") }}</p>{% endif %}
 <section>
-  <h2>Lägg till det ni har hemma</h2>
+  <h2>{{ _("Lägg till det ni har hemma") }}</h2>
   <form method="post" action="/skafferi" class="falt">
-    {% if common %}<div class="val">{% for name in common %}<label><input type="checkbox" name="vara" value="{{ name }}"><span>{{ name }}</span></label>{% endfor %}</div>{% endif %}
-    <label>Något annat <input type="text" name="vara" maxlength="60" autocomplete="off"></label>
-    <button type="submit">{{ ikon("add") }}Lägg till</button>
+    {% if common %}<div class="val">{% for name in common %}<label><input type="checkbox" name="vara" value="{{ name }}"><span>{{ _(name) }}</span></label>{% endfor %}</div>{% endif %}
+    <label>{{ _("Något annat") }} <input type="text" name="vara" maxlength="60" autocomplete="off"></label>
+    <button type="submit">{{ ikon("add") }}{{ _("Lägg till") }}</button>
   </form>
 </section>
 {% endblock %}

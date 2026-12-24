@@ -5,6 +5,7 @@ from fastapi.responses import JSONResponse, Response
 
 from ..kalender import KalenderFel
 from ..mealie import MealieFel
+from ..sprak import _
 from .gemensamt import ADMIN, go
 
 CALENDAR_PATH = "/kalender/"  # Öppen för kalenderprogram, men adressen innehåller en hemlig nyckel.
@@ -29,12 +30,12 @@ def routes(app, t, page):
             calendar.set_times({"frukost": frukost, "lunch": lunch, "middag": middag})
         except KalenderFel as error:
             return links_page(request, error=str(error), status_code=422)
-        return links_page(request, notice="Tiderna är sparade.")
+        return links_page(request, notice=_("Tiderna är sparade."))
 
     @app.post("/kopplingar/ny-lank", dependencies=ADMIN)
     def renew_link(request: Request):
         calendar.token(renew=True)
-        return links_page(request, notice="Länken är utbytt. Den gamla fungerar inte längre.")
+        return links_page(request, notice=_("Länken är utbytt. Den gamla fungerar inte längre."))
 
     @app.post("/kopplingar/mealie", dependencies=ADMIN)
     def save_mealie(request: Request, adress: str = Form(""), nyckel: str = Form("")):
@@ -45,13 +46,13 @@ def routes(app, t, page):
         try:
             name = mealie.check()
         except MealieFel as error:
-            return links_page(request, error=f"Sparat, men anslutningen fungerar inte. {error}")
-        return links_page(request, notice=f"Sparat. Mealie svarar och nyckeln hör till {name}.")
+            return links_page(request, error=_("Sparat, men anslutningen fungerar inte. {error}", error=error))
+        return links_page(request, notice=_("Sparat. Mealie svarar och nyckeln hör till {name}.", name=name))
 
     @app.post("/kopplingar/mealie/koppla-fran", dependencies=ADMIN)
     def disconnect_mealie(request: Request):
         mealie.disconnect()
-        return links_page(request, notice="Mealie är frånkopplat och nyckeln är borttagen ur appen.")
+        return links_page(request, notice=_("Mealie är frånkopplat och nyckeln är borttagen ur appen."))
 
     @app.post("/kopplingar/mealie/skicka", dependencies=ADMIN)
     def send_to_mealie():
@@ -60,12 +61,12 @@ def routes(app, t, page):
             raise HTTPException(404)
         if not mealie.ready or not plan["godkand"]:
             raise HTTPException(422)
-        t.job.start("Skickar till Mealie", t.week.send, plan)
+        t.job.start(_("Skickar till Mealie"), t.week.send, plan)
         return go("/kopplingar")
 
     @app.get(CALENDAR_PATH + "{name}")
     def calendar_file(name: str):
-        token, _, kind = name.rpartition(".")
+        token, _dot, kind = name.rpartition(".")
         if kind not in ("ics", "json") or not calendar.valid(token):
             raise HTTPException(404)
         # En vecka som godkändes innan kalendern fanns kommer med ändå.

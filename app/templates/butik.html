@@ -1,18 +1,23 @@
 {% extends "bas.html" %}
-{% block title %}Butik{% endblock %}
+{% block title %}{{ _("Butik") }}{% endblock %}
 {% block content %}
-<h1>Butik</h1>
-{% if store %}<p>Vald butik: <strong>{{ store.name }}</strong></p>{% endif %}
+<h1>{{ _("Butik") }}</h1>
+{% if store %}<p>{{ _("Vald butik: {name}", name=("<strong>%s</strong>" | safe) % store.name) }}</p>{% endif %}
+<div class="lander" role="group" aria-label="{{ _("Land") }}">{% for code, country in LANDER.items() %}<a href="/butik?land={{ code }}" class="knapp{% if code != land %} svag{% endif %}" {% if code == land %}aria-current="true"{% endif %}>{{ _(country.name) }}</a>{% endfor %}</div>
+{% if land == "dk" %}
+<p class="hjalp">{{ _("Priserna gäller hela kedjan, så ni väljer kedja och inte en enskild butik.") }}</p>
+{% else %}
 <form method="get" action="/butik" class="sok">
-  <label class="text">Ort, postnummer eller butikens namn <input type="search" name="q" value="{{ query }}" required maxlength="60" autocomplete="off"></label>
+  <label class="text">{{ _("Ort, postnummer eller butikens namn") }} <input type="search" name="q" value="{{ query }}" required maxlength="60" autocomplete="off"></label>
   <div class="val">
-    <label><input type="radio" name="kedja" value="" {% if not chain %}checked{% endif %}><span>Alla</span></label>
+    <label><input type="radio" name="kedja" value="" {% if not chain %}checked{% endif %}><span>{{ _("Alla") }}</span></label>
     {% for key, label in CHAINS.items() %}
     <label><input type="radio" name="kedja" value="{{ key }}" {% if key == chain %}checked{% endif %}><span>{{ label }}</span></label>
     {% endfor %}
   </div>
-  <button type="submit">Sök</button>
+  <button type="submit">{{ _("Sök") }}</button>
 </form>
+{% endif %}
 {% if error %}<p class="fel" role="alert">{{ error }}</p>{% endif %}
 {% if results is not none and not error %}
   {% if results %}
@@ -20,15 +25,15 @@
     <ul class="butiker kort">
       {% for s in results %}
       <li>
-        <div><strong>{{ s.name }}</strong><br><span class="hjalp">{{ s.address }}{% if s.km is not none %} · {{ ("%.1f" % s.km) | replace(".", ",") }} km{% endif %}</span>
-        {% if not s.full %}<br><span class="hjalp">Bara erbjudanden, inte hela sortimentet</span>{% endif %}</div>
-        <button type="submit" class="svag" name="butik" value="{{ s.key }}" aria-label="Välj {{ s.name }}">Välj</button>
+        <div><strong>{{ s.name }}</strong><br><span class="hjalp">{{ s.address }}{% if s.get("km") is not none %} · {{ _("{count} km", count=("%.1f" % s.km) | decimal) }}{% endif %}</span>
+        {% if not s.full %}<br><span class="hjalp">{{ _("Bara erbjudanden, inte hela sortimentet") }}</span>{% endif %}</div>
+        <button type="submit" class="svag" name="butik" value="{{ s.key }}" aria-label="{{ _("Välj {name}", name=s.name) }}">{{ _("Välj") }}</button>
       </li>
       {% endfor %}
     </ul>
   </form>
   {% else %}
-  <p>Ingen butik hittades för ”{{ query }}”. Prova en ort i närheten{% if chain %} eller alla kedjor{% endif %}.</p>
+  <p>{% if chain %}{{ _("Ingen butik hittades för ”{query}”. Prova en ort i närheten eller alla kedjor.", query=query) }}{% else %}{{ _("Ingen butik hittades för ”{query}”. Prova en ort i närheten.", query=query) }}{% endif %}</p>
   {% endif %}
 {% endif %}
 {% endblock %}

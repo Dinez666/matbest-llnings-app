@@ -2,7 +2,7 @@
 
 import hashlib
 import re
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from fastapi import Depends, HTTPException, Request
@@ -10,10 +10,12 @@ from fastapi.responses import RedirectResponse
 from fastapi.templating import Jinja2Templates
 from markupsafe import Markup
 
-from .. import inkop, installningar
+from .. import inkop, installningar, prej, sprak
 from ..ai import PROVIDERS
 from ..konton import ROLES
+from ..lander import LANDER, of
 from ..primat import CHAINS
+from ..sprak import _
 from ..tid import SWEDEN
 
 HERE = Path(__file__).parent.parent
@@ -49,7 +51,8 @@ def amount(text):
 # Så skrivs priser och datum i mallarna.
 
 def kronor(value):
-    return f"{value:.2f}".replace(".", ":").replace(":00", "") + " kr"
+    text = f"{value:.2f}".removesuffix(".00")
+    return (text.replace(".", ":") if sprak.current() == "sv" else sprak.number(text)) + " kr"
 
 
 def date_text(value):
@@ -58,12 +61,18 @@ def date_text(value):
     return f"{moment.day}/{moment.month}"
 
 
+def last_day(value):
+    """Sista dagen ett erbjudande gäller. Danska slutar vid midnatt, och då är det dagen före som räknas."""
+    moment = datetime.fromisoformat(value.replace("Z", "+00:00")).astimezone(SWEDEN)
+    return date_text(moment - timedelta(minutes=1) if (moment.hour, moment.minute) == (0, 0) else moment)
+
+
 def time_text(value):
-    return f"{date_text(value)} kl. {value.astimezone(SWEDEN):%H:%M}"
+    return _("{date} kl. {time}", date=date_text(value), time=f"{value.astimezone(SWEDEN):%H:%M}")
 
 
 def days_text(days):
-    return {0: "i kväll", 1: "i morgon"}.get(days, f"om {days} dagar")
+    return {0: _("i kväll"), 1: _("i morgon")}.get(days) or _("om {count} dagar", count=days)
 
 
 def icon(name):
@@ -75,6 +84,12 @@ def static_version():
     return hashlib.sha256(b"".join(f.read_bytes() for f in sorted(STATIC.iterdir()))).hexdigest()[:10]
 
 
+# Texterna som skripten i static visar.
+SCRIPT_TEXTS = ("Visa det nya", "Klart.", "Listan har ändrats.", "Välj minst en dag.", "1 dag vald.", "{count} dagar valda.",
+                "Det gick inte att spara. Kontrollera anslutningen och försök igen.",
+                "Högst {max} dagar åt gången, ni har valt {count}.")
+
+
 class Sida:
     """Visar en sida: page(request, "mall.html", 422, namn=värde)."""
 
@@ -82,18 +97,20 @@ class Sida:
         self.t = t
         self.templates = Jinja2Templates(directory=HERE / "templates")
         self.templates.env.filters.update(
-            kronor=kronor, datum=date_text, tid=time_text, om_dagar=days_text, behov=inkop.need_text,
-            varning=inkop.warnings_text)
+            kronor=kronor, datum=date_text, datum_sist=last_day, tid=time_text, om_dagar=days_text, behov=inkop.need_text,
+            varning=inkop.warnings_text, decimal=sprak.number, _t=_)
         self.templates.env.globals.update(
-            CHAINS=CHAINS, EQUIPMENT=installningar.EQUIPMENT, ALLERGENS=installningar.ALLERGENS,
-            MEALS=installningar.MEALS, ROLES=ROLES, PROVIDERS=PROVIDERS, ikon=icon, STATIC=static_version())
+            _=_, LANG=sprak.current, LANGUAGES=sprak.LANGUAGES, JS=lambda: {text: _(text) for text in SCRIPT_TEXTS},
+            CHAINS=CHAINS, SHOPS=CHAINS | prej.CHAINS | prej.OFFERS_ONLY, LANDER=LANDER, land_of=of,
+            EQUIPMENT=installningar.EQUIPMENT, ALLERGENS=installningar.ALLERGENS, MEALS=installningar.MEALS, ROLES=ROLES,
+            PROVIDERS=PROVIDERS, ikon=icon, STATIC=static_version())
 
     def __call__(self, request, template, status_code=200, **context):
         user = request.state.user
         is_admin = bool(user and user["roll"] == "admin")
         guide = is_admin and self.setup_active()
         context |= {"user": user, "is_admin": is_admin, "job": self.t.job, "setup_active": guide}
-        step = next((n for n, (name, _, _) in enumerate(SETUP) if name == template), None)
+        step = next((n for n, (name, _path, _title) in enumerate(SETUP) if name == template), None)
         if guide and step is not None:
             context["setup"] = {"number": step + 1, "steps": SETUP,
                                 "back": SETUP[step - 1][1] if step else None,
@@ -105,5 +122,5 @@ class Sida:
 
     def after(self, path):
         """Nästa sida när något har sparats: nästa steg i guiden, annars veckan."""
-        paths = [address for _, address, _ in SETUP]
+        paths = [address for _name, address, _title in SETUP]
         return go(paths[paths.index(path) + 1] if self.setup_active() else "/")

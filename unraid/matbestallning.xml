@@ -15,7 +15,7 @@
 
 **Resten fyller ni i när appen har startat.** Då sparas nycklarna krypterade.
 • Namn och lösenord till det första kontot. Gör det direkt, för den som öppnar appen först blir administratör.
-• En nyckel från Primat, gratis på primat.nu/konto.
+• En gratis nyckel för priserna: Primat (primat.nu/konto) för svenska butiker eller Prej (prej.dk/api) för danska.
 • En nyckel till Claude, OpenAI eller Gemini, eller adressen till en egen Ollama.</Overview>
   <Category>Productivity:</Category>
   <WebUI>http://[IP]:[PORT:8000]/</WebUI>

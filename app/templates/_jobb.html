@@ -1,2 +1,2 @@
-{% if job.running %}<p class="notis arbetar" role="status"><span id="jobb">{{ job.text }} …</span><br><span class="hjalp">Sidan uppdateras av sig själv. Du kan stänga den under tiden.</span></p>{% endif %}
+{% if job.running %}<p class="notis arbetar" role="status"><span id="jobb">{{ job.text }} …</span><br><span class="hjalp">{{ _("Sidan uppdateras av sig själv. Du kan stänga den under tiden.") }}</span></p>{% endif %}
 {% if job.error %}<p class="fel" role="alert">{{ job.error }}</p>{% endif %}

@@ -4,20 +4,23 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from app import starta
-from app.forhand import COMMON, RESERVE, Forhand
+from app.forhand import COMMON as LISTS
+from app.forhand import Forhand
 from app.lager import Lager
-from app.primat import PrimatError
+from app.primat import REGLER, PrimatError
 from app.prisdata import SWEDEN, Prisdata, Varusok
+from app.priskalla import PrisFel
 from tests.conftest import product, wait
 from tests.test_mat import plan, prepare
 
+COMMON, RESERVE = LISTS["se"], REGLER.reserve
 EVENING = datetime(2026, 12, 22, 21, 30, tzinfo=timezone.utc)  # 22:30 i Sverige.
 
 
 class Quota:
     """En låtsas-Primat med dagskvot."""
 
-    key = "nyckel"
+    key, rules = "nyckel", REGLER
 
     def __init__(self, left):
         self.left, self.terms, self.offer_calls = left, [], 0
@@ -45,7 +48,7 @@ class Quota:
 
 def prefetch(lager, primat):
     lager.set("butik", {"key": "x", "name": "X", "chain": "willys"})
-    return Forhand(lager, primat, Prisdata(lager, primat), pause=0)
+    return Forhand(lager, lambda key: primat, Prisdata(lager, lambda key: primat), pause=0)
 
 
 def test_runs_in_the_evening_when_food_is_planned(lager):
@@ -75,7 +78,7 @@ def test_leaves_a_reserve_and_continues_the_next_day(lager):
 
 def test_an_empty_quota_costs_nothing(lager):
     primat = Quota(0)
-    with pytest.raises(PrimatError, match="gratiskvot"):
+    with pytest.raises(PrisFel, match="gratiskvot"):
         prefetch(lager, primat).run()
     assert primat.terms == [] and primat.offer_calls == 0
 

@@ -13,6 +13,7 @@ from starlette.exceptions import HTTPException as HttpError
 from . import kopior, logg
 from .sidor import erbjudanden, inkop, installningar, konton, kopplingar, recept, skafferi, vecka
 from .sidor.gemensamt import STATIC, Sida, go
+from .sprak import _
 from .tjanster import Tjanster
 
 AREAS = (konton, installningar, kopplingar, erbjudanden, vecka, recept, inkop, skafferi)
@@ -44,7 +45,7 @@ def create_app(*args, **options):
         """Allt utom OPEN_PATHS och kalenderlänken kräver inloggning. Administratörens sidor kräver dessutom ADMIN."""
         origin = request.headers.get("origin")
         if request.method == "POST" and origin and urlsplit(origin).netloc != request.headers.get("host"):
-            return PlainTextResponse("Otillåten avsändare", status_code=403)
+            return PlainTextResponse(_("Otillåten avsändare"), status_code=403)
         request.state.user = None
         path = request.url.path
         if not path.startswith("/static/") and path != "/halsa":
@@ -61,11 +62,11 @@ def create_app(*args, **options):
 
     @app.exception_handler(HttpError)
     async def http_error(request: Request, error: HttpError):
-        text = {403: "Det här kan bara en administratör göra.",
-                404: "Sidan finns inte."}.get(error.status_code, "Det gick inte att göra det där.")
+        text = {403: _("Det här kan bara en administratör göra."),
+                404: _("Sidan finns inte.")}.get(error.status_code, _("Det gick inte att göra det där."))
         old_list = error.status_code == 404 and request.url.path.startswith("/inkop/")
         if old_list:
-            text = "Inköpslistan har ändrats sedan du öppnade den."
+            text = _("Inköpslistan har ändrats sedan du öppnade den.")
         return await run_in_threadpool(page, request, "fel.html", error.status_code, text=text, old_list=old_list)
 
     @app.get("/halsa")

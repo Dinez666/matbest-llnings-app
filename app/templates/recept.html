@@ -1,15 +1,15 @@
 {% extends "bas.html" %}
-{% block title %}Recept{% endblock %}
+{% block title %}{{ _("Recept") }}{% endblock %}
 {% block content %}
-<h1>Favoritrecept</h1>
+<h1>{{ _("Favoritrecept") }}</h1>
 {% if favorites %}
-<ul class="varor kort">{% for f in favorites %}<li><div><a class="ratt" href="/recept/{{ f.id }}">{{ f.titel }}</a><span class="hjalp">{{ f.minuter }} min · {{ f.portioner }} portioner</span></div></li>{% endfor %}</ul>
-{% else %}<p>Inga favoriter än. Öppna en rätt i veckan och välj Spara som favorit, eller svara Gott efter måltiden.</p>{% endif %}
+<ul class="varor kort">{% for f in favorites %}<li><div><a class="ratt" href="/recept/{{ f.id }}">{{ f.titel }}</a><span class="hjalp">{{ _("{count} min", count=f.minuter) }} · {{ _("{count} portioner", count=f.portioner) }}</span></div></li>{% endfor %}</ul>
+{% else %}<p>{{ _("Inga favoriter än. Öppna en rätt i veckan och välj Spara som favorit, eller svara Gott efter måltiden.") }}</p>{% endif %}
 {% if disliked %}
 <section class="ogillat">
-  <h2>Föreslås inte igen</h2>
-  <ul class="varor">{% for v in disliked %}<li><div>{{ v.titel }}<br><span class="hjalp">Inte gott enligt {{ v.av }}</span></div>
-    <form method="post" action="/omdome"><input type="hidden" name="titel" value="{{ v.titel }}"><input type="hidden" name="fran" value="recept"><button class="svag" name="omdome" value="angra" aria-label="Ångra omdömet om {{ v.titel }}">Ångra</button></form></li>{% endfor %}</ul>
+  <h2>{{ _("Föreslås inte igen") }}</h2>
+  <ul class="varor">{% for v in disliked %}<li><div>{{ v.titel }}<br><span class="hjalp">{{ _("Inte gott enligt {name}", name=v.av) }}</span></div>
+    <form method="post" action="/omdome"><input type="hidden" name="titel" value="{{ v.titel }}"><input type="hidden" name="fran" value="recept"><button class="svag" name="omdome" value="angra" aria-label="{{ _("Ångra omdömet om {title}", title=v.titel) }}">{{ _("Ångra") }}</button></form></li>{% endfor %}</ul>
 </section>
 {% endif %}
 {% endblock %}

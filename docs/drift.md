@@ -22,7 +22,7 @@ Docker Compose behöver vara version 2.24 eller senare, se `docker compose versi
 `PORT=1357` och kör `docker compose up -d`. Kalenderlänken får då också den nya
 porten, så byt den i Home Assistant.
 
-**Trafik ut.** Appen behöver nå `primat.nu`, AI-leverantören och
+**Trafik ut.** Appen behöver nå `primat.nu` eller `api.prej.app`, AI-leverantören och
 `world.openfoodfacts.org` på port 443. På hemmanätet når den Mealie (ofta port
 `9925`) och Ollama (`11434`), om ni använder dem. Ingen port behöver öppnas i
 routern.
@@ -64,7 +64,7 @@ startar, alltså även vid varje uppdatering, och en varje natt efter kl. 3. De 
 senaste behålls, och dessutom den första från var och en av de senaste 14 dagarna.
 Kopiera dem gärna till en annan disk.
 
-**Krypterade nycklar.** Nycklarna till Primat, AI och Mealie är krypterade i
+**Krypterade nycklar.** Nycklarna till Primat, Prej, AI och Mealie är krypterade i
 databasen och i kopiorna. Krypteringsnyckeln är filen `data/hemlig.nyckel`, som
 inte följer med i `kopior`. Spara den gärna separat. Utan den fungerar allt annat,
 men nycklarna får fyllas i på nytt. Den som kommer åt hela mappen `data` kan läsa

@@ -1,23 +1,23 @@
 {% extends "bas.html" %}
-{% block title %}Nycklar{% endblock %}
+{% block title %}{{ _("Nycklar") }}{% endblock %}
 {% block content %}
-<h1>Nycklar</h1>
+<h1>{{ _("Nycklar") }}</h1>
 {% if notice %}<p class="notis" role="status">{{ notice }}</p>{% endif %}
 {% if error %}<p class="fel" role="alert">{{ error }}</p>{% endif %}
-<p>Primat behövs, och minst en AI. En sparad nyckel visas aldrig här igen.</p>
+<p>{{ _("Ni behöver Primat för svenska butiker eller Prej för danska, och minst en AI. En sparad nyckel visas aldrig här igen.") }}</p>
 <form method="post" class="falt nycklar" autocomplete="off">
   {% for key, f in FIELDS.items() %}
   <div>
-    <label>{{ f.name }} <input type="password" name="{{ key }}" placeholder="{{ "Sparad. Fyll bara i för att byta." if saved[key] }}" autocomplete="new-password"></label>
-    <p class="hjalp">{{ f.about }} <a href="{{ f.link }}" target="_blank" rel="noopener noreferrer">Skapa nyckel</a></p>
-    {% if saved[key] %}<label class="tabort"><input type="checkbox" name="ta_bort" value="{{ key }}"> Ta bort nyckeln till {{ f.name }}</label>{% endif %}
+    <label>{{ f.name }} <input type="password" name="{{ key }}" placeholder="{{ _("Sparad. Fyll bara i för att byta.") if saved[key] }}" autocomplete="new-password"></label>
+    <p class="hjalp">{{ _(f.about) }} <a href="{{ f.link }}" target="_blank" rel="noopener noreferrer">{{ _("Skapa nyckel") }}</a></p>
+    {% if saved[key] %}<label class="tabort"><input type="checkbox" name="ta_bort" value="{{ key }}"> {{ _("Ta bort nyckeln till {name}", name=f.name) }}</label>{% endif %}
   </div>
   {% endfor %}
   <div>
-    <label>Ollama, adress <input type="text" inputmode="url" name="OLLAMA_URL" value="{{ ollama }}" placeholder="http://192.168.1.10:11434" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
-    <p class="hjalp">Bara om ni kör en egen AI hemma. Ligger den på samma dator som appen är adressen http://host.docker.internal:11434.</p>
+    <label>{{ _("Ollama, adress") }} <input type="text" inputmode="url" name="OLLAMA_URL" value="{{ ollama }}" placeholder="http://192.168.1.10:11434" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+    <p class="hjalp">{{ _("Bara om ni kör en egen AI hemma. Ligger den på samma dator som appen är adressen http://host.docker.internal:11434.") }}</p>
   </div>
-  <button type="submit">Spara</button>
+  <button type="submit">{{ _("Spara") }}</button>
 </form>
-<p class="efter"><a href="/ai">Välj vilken AI som används</a></p>
+<p class="efter"><a href="/ai">{{ _("Välj vilken AI som används") }}</a></p>
 {% endblock %}

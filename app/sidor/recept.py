@@ -3,6 +3,7 @@
 from fastapi import Form, HTTPException, Request
 
 from .. import installningar, planering
+from ..sprak import _
 from .gemensamt import go
 
 
@@ -35,7 +36,7 @@ def routes(app, t, page):
         dish = next((f for f in lager.favorites() if f["id"] == favorite_id), None)
         if not dish:
             raise HTTPException(404)
-        return page(request, "ratt.html", dish=dish, label="Favorit", slot=None, favorite=True, others=[],
+        return page(request, "ratt.html", dish=dish, label=_("Favorit"), slot=None, favorite=True, others=[],
                     breaks=planering.rule_breaks(dish, t.family() or installningar.DEFAULTS))
 
     @app.post("/recept/{favorite_id}/ta-bort")

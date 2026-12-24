@@ -1,15 +1,16 @@
 {% extends "bas.html" %}
-{% block title %}Kom igång{% endblock %}
+{% block title %}{{ _("Kom igång") }}{% endblock %}
 {% block content %}
 <img class="logga" src="/static/ikon.svg" alt="" width="64" height="64">
-<h1>Matbeställning</h1>
-<p>Välkommen! Skapa först ditt konto. Det blir administratör. Sedan hjälper en guide er med nycklar, familjen, butiken, Mealie, kalendern och Home Assistant.</p>
+<h1>{{ _("Matbeställning") }}</h1>
+<p>{{ _("Välkommen! Skapa först ditt konto. Det blir administratör. Sedan hjälper en guide er med nycklar, familjen, butiken, Mealie, kalendern och Home Assistant.") }}</p>
+<div class="sprak" role="group" aria-label="{{ _("Språk") }}">{% for code, name in LANGUAGES.items() %}<a href="/start?sprak={{ code }}" lang="{{ code }}" {% if code == LANG() %}aria-current="true"{% endif %}>{{ name }}</a>{% endfor %}</div>
 {% if error %}<p class="fel" role="alert">{{ error }}</p>{% endif %}
 <form method="post" class="falt">
-  <label>Namn <input type="text" name="namn" value="{{ name }}" required maxlength="40" autocomplete="username"></label>
-  <label>Lösenord <input type="password" name="losenord" required minlength="8" autocomplete="new-password"></label>
-  <p class="hjalp">Minst 8 tecken. Använd ett lösenord som ni inte har någon annanstans.</p>
-  <label>Upprepa lösenordet <input type="password" name="igen" required minlength="8" autocomplete="new-password"></label>
-  <button type="submit">Skapa konto och fortsätt</button>
+  <label>{{ _("Namn") }} <input type="text" name="namn" value="{{ name }}" required maxlength="40" autocomplete="username"></label>
+  <label>{{ _("Lösenord") }} <input type="password" name="losenord" required minlength="8" autocomplete="new-password"></label>
+  <p class="hjalp">{{ _("Minst 8 tecken. Använd ett lösenord som ni inte har någon annanstans.") }}</p>
+  <label>{{ _("Upprepa lösenordet") }} <input type="password" name="igen" required minlength="8" autocomplete="new-password"></label>
+  <button type="submit">{{ _("Skapa konto och fortsätt") }}</button>
 </form>
 {% endblock %}

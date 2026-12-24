@@ -154,7 +154,7 @@ def test_the_page_follows_the_work_without_reloading(client, member, app):
         # Utan JavaScript laddas sidan om som förut.
         assert text.count("http-equiv") == 1
         assert f'<noscript><meta http-equiv="refresh" content="4;url={path}"></noscript>' in text
-        assert f'<main data-sida="{path}">' in text and '<span id="jobb">Letar upp varor, 3 av 40 …</span>' in text
+        assert f'<main data-sida="{path}"' in text and '<span id="jobb">Letar upp varor, 3 av 40 …</span>' in text
     assert member.get("/jobb").json() == {"running": True, "text": "Letar upp varor, 3 av 40"}
     app.state.jobb.running = False
     assert member.get("/jobb").json()["running"] is False

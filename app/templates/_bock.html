@@ -6,7 +6,7 @@
 {% endmacro %}
 
 {% macro allergener(i) %}
-{% if i.stops %}<br><strong class="varning">Familjen undviker {{ i.stops | varning }}</strong>{% endif %}
-{% if i.warning %}<br><strong class="varning">Kan innehålla {{ i.warning | varning }}</strong>
-{% elif i.unchecked and not i.stops %}<br><span class="hjalp">Allergener är inte kontrollerade. Läs etiketten.</span>{% endif %}
+{% if i.stops %}<br><strong class="varning">{{ _("Familjen undviker {allergens}", allergens=i.stops | varning) }}</strong>{% endif %}
+{% if i.warning %}<br><strong class="varning">{{ _("Kan innehålla {allergens}", allergens=i.warning | varning) }}</strong>
+{% elif i.unchecked and not i.stops %}<br><span class="hjalp">{{ _("Allergener är inte kontrollerade. Läs etiketten.") }}</span>{% endif %}
 {% endmacro %}

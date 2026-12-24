@@ -20,7 +20,10 @@ hämtar den.
 | `app/sidor/` | Sidorna, en fil per område |
 | `app/veckan.py` | Veckans plan, från förslag till inköpslista |
 | `app/tjanster.py` | Det som sidorna delar, till exempel databasen och AI:n |
-| `app/allergier.py` | Allergispärrarna |
+| `app/allergier.py`, `app/allergiord.py` | Allergispärrarna, och orden på danska, norska och engelska |
+| `app/primat.py`, `app/prej.py` | Priskällorna för svenska och danska butiker |
+| `app/lander.py` | Länderna och vilken priskälla de har |
+| `app/sprak.py`, `app/oversattningar/` | Språken. Den svenska texten är nyckeln, och testerna säger till om en översättning saknas |
 | `app/templates/`, `app/static/` | Mallar, utseende och skript |
 | `unraid/` | Mallen för Unraid och guiden till den |
 

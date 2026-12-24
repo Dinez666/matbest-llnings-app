@@ -1,48 +1,49 @@
 {% extends "bas.html" %}
-{% block title %}Familjen{% endblock %}
+{% block title %}{{ _("Familjen") }}{% endblock %}
 {% macro val(name, options, picked) %}
 <div class="val">
   {% for key, label in options.items() %}
-  <label><input type="checkbox" name="{{ name }}" value="{{ key }}" {% if key in picked %}checked{% endif %}><span>{{ label }}</span></label>
+  <label><input type="checkbox" name="{{ name }}" value="{{ key }}" {% if key in picked %}checked{% endif %}><span>{{ _(label) }}</span></label>
   {% endfor %}
 </div>
 {% endmacro %}
 {% block content %}
-<h1>Familjen</h1>
+<h1>{{ _("Familjen") }}</h1>
 {% if errors %}
-<div class="fel" role="alert"><p>Inget sparades. Rätta det här först:</p><ul>{% for error in errors %}<li>{{ error }}</li>{% endfor %}</ul></div>
+<div class="fel" role="alert"><p>{{ _("Inget sparades. Rätta det här först:") }}</p><ul>{% for error in errors %}<li>{{ error }}</li>{% endfor %}</ul></div>
 {% endif %}
 <form method="post" action="/installningar">
   <fieldset>
-    <legend>Hur många är ni?</legend>
+    <legend>{{ _("Hur många är ni?") }}</legend>
     <div class="tal">
-      <label>Vuxna <input type="number" inputmode="numeric" name="adults" min="1" max="12" value="{{ settings.adults }}" required></label>
-      <label>Barn <input type="number" inputmode="numeric" name="children" min="0" max="12" value="{{ settings.children }}" required></label>
+      <label>{{ _("Vuxna") }} <input type="number" inputmode="numeric" name="adults" min="1" max="12" value="{{ settings.adults }}" required></label>
+      <label>{{ _("Barn") }} <input type="number" inputmode="numeric" name="children" min="0" max="12" value="{{ settings.children }}" required></label>
     </div>
   </fieldset>
   <fieldset>
-    <legend>Vilka måltider ska planeras?</legend>
+    <legend>{{ _("Vilka måltider ska planeras?") }}</legend>
     {{ val("meals", MEALS, settings.meals) }}
   </fieldset>
   <fieldset>
-    <legend>Hur många dagar brukar ni planera?</legend>
+    <legend>{{ _("Hur många dagar brukar ni planera?") }}</legend>
     <div class="val dagar">
       {% for day in range(1, 8) %}
       <label><input type="radio" name="days" value="{{ day }}" {% if day == settings.days %}checked{% endif %}><span>{{ day }}</span></label>
       {% endfor %}
     </div>
-    <p class="hjalp">Så många dagar är ifyllda när ni planerar. Ni väljer dagarna i kalendern varje gång.</p>
+    <p class="hjalp">{{ _("Så många dagar är ifyllda när ni planerar. Ni väljer dagarna i kalendern varje gång.") }}</p>
   </fieldset>
   <fieldset>
-    <legend>Vad har ni i köket?</legend>
+    <legend>{{ _("Vad har ni i köket?") }}</legend>
     {{ val("equipment", EQUIPMENT, settings.equipment) }}
   </fieldset>
   <fieldset>
-    <legend>Allergier i familjen</legend>
+    <legend>{{ _("Allergier i familjen") }}</legend>
     {{ val("allergens", ALLERGENS, settings.allergens) }}
-    <label class="text">Annat ni undviker <input type="text" name="other_allergies" value="{{ settings.other_allergies | join(', ') }}" placeholder="kiwi, koriander" autocomplete="off"></label>
-    <p class="hjalp">Skilj flera åt med kommatecken. Det som finns som val ovan bockas i där. Väljer ni Laktos går laktosfria varor bra.</p>
+    <label class="text">{{ _("Annat ni undviker") }} <input type="text" name="other_allergies" value="{{ settings.other_allergies | join(', ') }}" placeholder="{{ _('kiwi, koriander') }}" autocomplete="off"></label>
+    <p class="hjalp">{{ _("Skilj flera åt med kommatecken. Det som finns som val ovan bockas i där. Väljer ni Laktos går laktosfria varor bra.") }}</p>
+    {% if foreign %}<p class="fel">{{ _("Skriv egna ord på butikens språk ({language}). Appen letar efter dem i varornas namn och hittar dem annars inte.", language=foreign) }}</p>{% endif %}
   </fieldset>
-  <button type="submit">{{ "Spara och fortsätt" if setup else "Spara" }}</button>
+  <button type="submit">{{ _("Spara och fortsätt") if setup else _("Spara") }}</button>
 </form>
 {% endblock %}

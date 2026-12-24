@@ -1,20 +1,21 @@
 {% extends "bas.html" %}
 {% set refresh_path = "/inkop" %}
-{% block title %}Inköp{% endblock %}
+{% block title %}{{ _("Inköp") }}{% endblock %}
 {% from "_bock.html" import bock, allergener %}
 {% macro mangd(i, title) %}
 <details class="inre"><summary>{{ title }}</summary>
-  <form method="post" action="/inkop/{{ i.id }}/hemma" class="rad"><label>Finns hemma, {{ i.unit }} <input type="text" inputmode="decimal" name="mangd" value="{{ i.have | round | int if i.have else "" }}" pattern="[0-9 ]+([.,][0-9]+)?" required autocomplete="off"></label><button class="svag" aria-label="Spara mängden {{ i.name }}">Spara</button></form>
+  <form method="post" action="/inkop/{{ i.id }}/hemma" class="rad"><label>{{ _("Finns hemma, {unit}", unit=_(i.unit)) }} <input type="text" inputmode="decimal" name="mangd" value="{{ i.have | round | int if i.have else "" }}" pattern="[0-9 ]+([.,][0-9]+)?" required autocomplete="off"></label><button class="svag" aria-label="{{ _("Spara mängden {name}", name=i.name) }}">{{ _("Spara") }}</button></form>
 </details>
 {% endmacro %}
 {% block content %}
-<h1>Inköpslista</h1>
+<h1>{{ _("Inköpslista") }}</h1>
 {% include "_jobb.html" %}
-{% if changed and buy and not job.running %}<p class="fel">Veckan har ändrats sedan listan skapades. Godkänn veckan igen för att uppdatera listan.</p>{% endif %}
-{% if total %}<p><strong>Ungefär {{ total | kronor }}</strong>{% if info.butik %} på {{ info.butik }}{% endif %}<br><span class="hjalp">Hela förpackningar, med kampanjpris och medlemspris där det finns. Ordinarie priser kan vara upp till två veckor gamla, och äldre under Byt vara.</span></p>{% endif %}
-{% if stopped %}<p class="fel" role="alert">Det här på listan stämmer inte med allergierna: {{ stopped | map(attribute="name") | join(", ") }}. Byt rätterna under <a href="/">Vecka</a> och godkänn igen.</p>{% endif %}
-{% if allergies and buy %}<p class="fel">Läs etiketten på varje vara. Appen kan varna för allergener, men aldrig lova att en vara är säker.</p>{% endif %}
-{% if buy and info.kedja and total %}<p><a class="knapp" href="/bestall">{{ ikon("shopping_cart") }}Beställ på nätet</a></p>{% endif %}
+{% if changed and buy and not job.running %}<p class="fel">{{ _("Veckan har ändrats sedan listan skapades. Godkänn veckan igen för att uppdatera listan.") }}</p>{% endif %}
+{% set land = land_of(info.nyckel) %}
+{% if total %}<p><strong>{{ _("Ungefär {price}", price=total | kronor) }}</strong>{% if info.butik %} {{ _("på {store}", store=info.butik) }}{% endif %}<br><span class="hjalp">{% if land == "dk" %}{{ _("Hela förpackningar, med kampanjpris där det finns. Ordinarie priser kan vara några dagar gamla, och äldre under Byt vara.") }}{% else %}{{ _("Hela förpackningar, med kampanjpris och medlemspris där det finns. Ordinarie priser kan vara upp till två veckor gamla, och äldre under Byt vara.") }}{% endif %}</span></p>{% endif %}
+{% if stopped %}<p class="fel" role="alert">{{ _("Det här på listan stämmer inte med allergierna: {names}. Byt rätterna under {week} och godkänn igen.", names=stopped | map(attribute="name") | join(", "), week=('<a href="/">%s</a>' | safe) % _("Vecka")) }}</p>{% endif %}
+{% if allergies and buy %}<p class="fel">{{ _("Läs etiketten på varje vara. Appen kan varna för allergener, men aldrig lova att en vara är säker.") }}</p>{% endif %}
+{% if linked %}<p><a class="knapp" href="/bestall">{{ ikon("shopping_cart") }}{{ _("Beställ på nätet") }}</a></p>{% endif %}
 {% if buy %}
 <ul class="varor lista kort">
   {% for i in buy %}
@@ -23,46 +24,46 @@
     {{ bock(i) }}
     <div class="vara">
       <strong>{{ i.name }}</strong> <span class="hjalp">{{ i | behov }}</span>
-      {% if i.have %}<br><span class="hjalp">Ni har ungefär {{ {"need": i.have, "unit": i.unit} | behov }}. Det saknas {{ {"need": i.missing, "unit": i.unit} | behov }}.</span>{% endif %}
+      {% if i.have %}<br><span class="hjalp">{{ _("Ni har ungefär {have}. Det saknas {missing}.", have={"need": i.have, "unit": i.unit} | behov, missing={"need": i.missing, "unit": i.unit} | behov) }}</span>{% endif %}
       {% if p %}<br><span>{{ p.count }} × {{ p.name }}{% if p.brand %}, {{ p.brand }}{% endif %}{% if p.package %}, {{ p.package }}{% endif %}</span>{{ allergener(i) }}
         {% if p.stock and not i.done %}
-        <form method="post" action="/inkop/{{ i.id }}/extra" class="extra">{% if p.stock.count > p.count %}<span class="hjalp">Extrapris. {{ p.stock.count }} räcker i flera veckor och kostar {{ p.stock.price | kronor }}.</span><button class="svag">Köp {{ p.stock.count }}</button>{% else %}<span class="hjalp">Räcker i flera veckor.</span><button class="lank">Köp bara {{ p.stock.count }}</button>{% endif %}</form>{% endif %}
-        {% if not p.sure %}<br><span class="hjalp">Kontrollera hur många som behövs</span>{% endif %}
+        <form method="post" action="/inkop/{{ i.id }}/extra" class="extra">{% if p.stock.count > p.count %}<span class="hjalp">{{ _("Extrapris. {count} räcker i flera veckor och kostar {price}.", count=p.stock.count, price=p.stock.price | kronor) }}</span><button class="svag">{{ _("Köp {count}", count=p.stock.count) }}</button>{% else %}<span class="hjalp">{{ _("Räcker i flera veckor.") }}</span><button class="lank">{{ _("Köp bara {count}", count=p.stock.count) }}</button>{% endif %}</form>{% endif %}
+        {% if not p.sure %}<br><span class="hjalp">{{ _("Kontrollera hur många som behövs") }}</span>{% endif %}
         {% if i.products | length > 1 %}
-        <details class="inre"><summary>Byt vara</summary>
+        <details class="inre"><summary>{{ _("Byt vara") }}</summary>
           <form method="post" action="/inkop/{{ i.id }}/byt"><ul class="varor">{% for o in i.products[1:] %}
-            <li><span>{{ o.count }} × {{ o.name }}{% if o.brand %}, {{ o.brand }}{% endif %}{% if o.package %}, {{ o.package }}{% endif %} · {{ o.price | kronor }}</span><button class="svag" name="produkt" value="{{ o.id }}" aria-label="Välj {{ o.name }}">Välj</button></li>{% endfor %}</ul></form>
+            <li><span>{{ o.count }} × {{ o.name }}{% if o.brand %}, {{ o.brand }}{% endif %}{% if o.package %}, {{ o.package }}{% endif %} · {{ o.price | kronor }}</span><button class="svag" name="produkt" value="{{ o.id }}" aria-label="{{ _("Välj {name}", name=o.name) }}">{{ _("Välj") }}</button></li>{% endfor %}</ul></form>
         </details>{% endif %}
-      {% elif not i.manual %}<br><span class="hjalp">{{ "Ingen passande vara hittades i butiken" if i.searched else "Inte uppslagen i butiken" }}</span>{{ allergener(i) }}{% endif %}
-      {% if i.staple and not i.done %}<form method="post" action="/inkop/{{ i.id }}/hemma" class="hemma"><button class="lank" name="finns" value="1" aria-label="{{ i.name }} finns hemma">Finns hemma</button></form>{{ mangd(i, "Har lite hemma") }}{% endif %}
-      {% if i.manual %}<form method="post" action="/inkop/{{ i.id }}/ta-bort"><button type="submit" class="lank" aria-label="Ta bort {{ i.name }}">Ta bort</button></form>{% endif %}
+      {% elif not i.manual %}<br><span class="hjalp">{{ _("Ingen passande vara hittades i butiken") if i.searched else _("Inte uppslagen i butiken") }}</span>{{ allergener(i) }}{% endif %}
+      {% if i.staple and not i.done %}<form method="post" action="/inkop/{{ i.id }}/hemma" class="hemma"><button class="lank" name="finns" value="1" aria-label="{{ _("{name} finns hemma", name=i.name) }}">{{ _("Finns hemma") }}</button></form>{{ mangd(i, _("Har lite hemma")) }}{% endif %}
+      {% if i.manual %}<form method="post" action="/inkop/{{ i.id }}/ta-bort"><button type="submit" class="lank" aria-label="{{ _("Ta bort {name}", name=i.name) }}">{{ _("Ta bort") }}</button></form>{% endif %}
     </div>
     {% if p %}<div class="pris">{{ p.price | kronor }}</div>{% endif %}
   </li>
   {% endfor %}
 </ul>
-{% elif not job.running %}<p>Listan är tom. Den fylls när en administratör godkänner veckan.</p>{% endif %}
+{% elif not job.running %}<p>{{ _("Listan är tom. Den fylls när en administratör godkänner veckan.") }}</p>{% endif %}
 <form method="post" action="/inkop/lagg-till" class="rad lagg-till">
-  <label>Lägg till något eget <input type="text" name="vara" required maxlength="80" autocomplete="off"></label>
-  <button type="submit" class="svag">{{ ikon("add") }}Lägg till</button>
+  <label>{{ _("Lägg till något eget") }} <input type="text" name="vara" required maxlength="80" autocomplete="off"></label>
+  <button type="submit" class="svag">{{ ikon("add") }}{{ _("Lägg till") }}</button>
 </form>
 {% if ask %}
 <section>
-  <h2>Har ni det här hemma?</h2>
-  <p class="hjalp">Appen minns det som finns hemma och frågar inte igen förrän det är slut.</p>
-  <ul class="varor">{% for i in ask %}<li class="fraga"><div class="vara">{{ i.name }}<br><span class="hjalp">Behöver {{ i | behov }}</span>{{ allergener(i) }}{{ mangd(i, "Ange mängd") }}</div>
-    <form method="post" action="/inkop/{{ i.id }}/hemma" class="rad"><button class="svag" name="finns" value="1" aria-label="{{ i.name }} finns hemma">Finns</button><button class="svag" name="finns" value="0" aria-label="Köp {{ i.name }}">Köp</button></form></li>{% endfor %}</ul>
+  <h2>{{ _("Har ni det här hemma?") }}</h2>
+  <p class="hjalp">{{ _("Appen minns det som finns hemma och frågar inte igen förrän det är slut.") }}</p>
+  <ul class="varor">{% for i in ask %}<li class="fraga"><div class="vara">{{ i.name }}<br><span class="hjalp">{{ _("Behöver {need}", need=i | behov) }}</span>{{ allergener(i) }}{{ mangd(i, _("Ange mängd")) }}</div>
+    <form method="post" action="/inkop/{{ i.id }}/hemma" class="rad"><button class="svag" name="finns" value="1" aria-label="{{ _("{name} finns hemma", name=i.name) }}">{{ _("Finns") }}</button><button class="svag" name="finns" value="0" aria-label="{{ _("Köp {name}", name=i.name) }}">{{ _("Köp") }}</button></form></li>{% endfor %}</ul>
 </section>
 {% endif %}
 {% if home %}
 <section>
-  <h2>Finns hemma</h2>
-  <p class="hjalp">Köps inte in den här veckan. Tryck på Slut om något behöver köpas ändå.</p>
-  <ul class="varor">{% for i in home %}<li class="fraga"><div class="vara">{{ i.name }}<br><span class="hjalp">Behöver {{ i | behov }}{% if i.have %}, ni har ungefär {{ {"need": i.have, "unit": i.unit} | behov }}{% else %}. Kontrollera att det räcker.{% endif %}</span>{{ allergener(i) }}{{ mangd(i, "Ändra mängd" if i.have else "Ange mängd") }}</div>
-    <form method="post" action="/inkop/{{ i.id }}/hemma"><button class="svag" name="finns" value="0" aria-label="{{ i.name }} är slut">Slut</button></form></li>{% endfor %}</ul>
+  <h2>{{ _("Finns hemma") }}</h2>
+  <p class="hjalp">{{ _("Köps inte in den här veckan. Tryck på Slut om något behöver köpas ändå.") }}</p>
+  <ul class="varor">{% for i in home %}<li class="fraga"><div class="vara">{{ i.name }}<br><span class="hjalp">{% if i.have %}{{ _("Behöver {need}, ni har ungefär {have}", need=i | behov, have={"need": i.have, "unit": i.unit} | behov) }}{% else %}{{ _("Behöver {need}. Kontrollera att det räcker.", need=i | behov) }}{% endif %}</span>{{ allergener(i) }}{{ mangd(i, _("Ändra mängd") if i.have else _("Ange mängd")) }}</div>
+    <form method="post" action="/inkop/{{ i.id }}/hemma"><button class="svag" name="finns" value="0" aria-label="{{ _("{name} är slut", name=i.name) }}">{{ _("Slut") }}</button></form></li>{% endfor %}</ul>
 </section>
 {% endif %}
-<p><a href="/skafferi">Allt i skafferiet</a></p>
-{% if total %}<p class="hjalp">Prisdata från <a href="https://primat.nu">primat.nu</a>. Priserna gäller butikens e-handel och kan skilja sig från hyllan.{% if allergies %} Allergenvarningar från <a href="https://world.openfoodfacts.org">Open Food Facts</a>.{% endif %}</p>{% endif %}
+<p><a href="/skafferi">{{ _("Allt i skafferiet") }}</a></p>
+{% if total %}<p class="hjalp">{% include "_priskalla.html" %}{% if allergies %} {{ _("Allergenvarningar från {source}.", source=('<a href="https://world.openfoodfacts.org">Open Food Facts</a>' | safe)) }}{% endif %}</p>{% endif %}
 <script src="/static/inkop.js?v={{ STATIC }}" data-version="{{ version }}" defer></script>
 {% endblock %}

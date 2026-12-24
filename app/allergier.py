@@ -10,6 +10,8 @@ Att ett ord finns i WORDS räcker inte för att varan ska vara känd. Fiskpinnar
 
 import re
 
+from . import allergiord
+
 WORDS = {
     "gluten": r"vete\w*|dinkel\w*|råg\w*|korn(mjöl|gryn|flingor)?|havre\w*|\w*pasta|spag(h)?etti\w*|makaron\w*|penne|"
               r"fusilli|rigatoni|tagliatelle|lasagne\w*|risoni|farfalle|tortell[io]ni|ravioli|linguin\w*|fettuccin\w*|cannelloni|"
@@ -47,13 +49,14 @@ WORDS = {
     "lupin": r"lupin\w*",
     "blotdjur": r"\w*mussl\w*|ostron\w*|bläckfisk\w*|calamar\w*|snäck\w*|snigl\w*|skaldjur\w*|ostronsås",
 }
+WORDS = {key: f"{words}|{allergiord.WORDS[key]}" for key, words in WORDS.items()}
 WORDS["laktos"] = WORDS["mjolk"]
 PATTERNS = {key: re.compile(rf"\b(?:{words})\b") for key, words in WORDS.items()}
 # Så heter varor där det familjen undviker är borttaget.
-FREE_FROM = {"gluten": "glutenfri", "laktos": "laktosfri"}
+FREE_FROM = {"gluten": re.compile("gluten[- ]?(?:fri|free)"), "laktos": re.compile("la[ck]tose?[- ]?(?:fri|free)")}
 # Sädesslag som inte kan mena den glutenfria varan, till skillnad från "pastan" och "brödet".
 GRAINS = re.compile(r"\b(?:(?!bovete)\w*vete\w*|dinkel\w*|råg\w*|korn(mjöl|gryn|flingor)|graham\w*|mannagryn|couscous|"
-                    r"bulgur|seitan)\b")
+                    rf"bulgur|seitan|{allergiord.GRAINS})\b")
 
 # Sammansatta varor vars innehåll skiljer sig mellan märken.
 UNSURE = re.compile(
@@ -61,7 +64,8 @@ UNSURE = re.compile(
     r"\w*kryddmix|\w*mix|\w*marinad\w*|\w*dressing\w*|\w*panera\w*|\w*nugget\w*|\w*schnitzel|\w*bröd\w*|tortilla\w*|"
     r"\w*deg|\w*chips|\w*choklad\w*|\w*kex|\w*glass|vego\w*|vegetarisk\w*|vegansk\w*|växtbaser\w*|quorn\w*|"
     r"margarin|\w*skinka|\w*pastej|\w*soppa|\w*röra|\w*gratäng|\w*färdig\w*|curry(pasta|sås)|\w*ketchup|nudl\w*|"
-    r"\w*nudlar|gnocchi|chorizo|salami|\w*müsli|granola|kebab\w*|glutenfri\w*)\b")
+    r"\w*nudlar|gnocchi|chorizo|salami|\w*müsli|granola|kebab\w*|glutenfri\w*)\b|"
+    rf"\b(?:{allergiord.UNSURE})\b")
 
 KNOWN = set("""
 lök purjolök salladslök schalottenlök vitlök gräslök ramslök potatis sötpotatis morot palsternacka kålrot rödbeta
@@ -80,7 +84,7 @@ kycklingbröst kycklinglårfilé kycklinglår kycklingklubba kalkon kalkonfilé 
 fläskfärs lammfärs kycklingfärs högrev entrecôte ryggbiff oxfilé fläskfilé fläskkotlett kotlett karré fläskkarré
 fläsklägg lamm lammstek lammkotlett viltfärs älgfärs älgkött renskav grytbitar lövbiff stekfläsk sidfläsk solrosfrön
 pumpafrön linfrön chiafrön vallmofrön glasnudlar risnudlar kokosgrädde
-""".split())
+""".split()) | set(allergiord.KNOWN.split())
 # Råvaror som är ett allergen men inte innehåller några andra. Varje ord måste täckas av WORDS, annars släpps det igenom.
 RAW = set("""
 mjöl vetemjöl grahamsmjöl dinkelmjöl rågmjöl kornmjöl havremjöl havre havregryn korngryn mannagryn matvete bulgur couscous
@@ -101,7 +105,7 @@ nötter hasselnöt hasselnötter valnöt valnötter cashew cashewnötter mandel 
 pistagenötter pekannötter paranötter macadamianötter
 selleri rotselleri blekselleri stjälkselleri senapsfrön senapskorn sesamfrön sesamfrö sesamolja tahini
 vin vitvin rödvin russin vinäger vitvinsvinäger rödvinsvinäger äppelcidervinäger risvinäger balsamvinäger balsamico
-""".split())
+""".split()) | set(allergiord.RAW.split())
 NEUTRAL = set("""
 och med i på av till utan eller färsk färska fryst frysta frysen röd röda rött gul gula grön gröna grönt vit vita svart
 svarta brun bruna mogen mogna liten små stor stora fast fasta mjölig mjöliga hel hela skivad skivade tärnad tärnade
@@ -109,7 +113,7 @@ strimlad strimlade hackad hackade finhackad finhackade riven rivna krossad kross
 konserverad konserverade kokt kokta förkokt förkokta skalad skalade delad delade benfri benfria ekologisk ekologiska eko
 svensk svenska neutral vitt filé filéer burk paket bitar klyftor blad skal saft juice stjälk stjälkar kvist kvistar frön
 ben ribbad extra virgin långkornigt rundkornigt lätt mager magert naturell
-""".split())
+""".split()) | set(allergiord.NEUTRAL.split())
 
 
 def _stem(word):
@@ -120,12 +124,15 @@ def _stem(word):
 
 
 # Böjningar godtas bara för KNOWN. RAW gäller ordagrant, så att ingen böjd form slinker förbi WORDS.
-KNOWN_STEMS = {_stem(word) for word in KNOWN} | {"morött", "rödbet"}
+KNOWN_STEMS = {_stem(word) for word in KNOWN} | {"morött", "rödbet", "gulerød"}
+
+
+WITHOUT = r"\b\w+fri(?:a|tt|t|e)?\b|\b\w+[- ]free\b"  # Mjölkfri, laktosefrit och "gluten-free".
 
 
 def contains(text, allergens, other=()):
     """Allergener och egna undantag som nämns i texten, bortsett från "utan ägg" och "mjölkfri"."""
-    text = re.sub(r"\b(?:utan|ej)\s+\w+|\b\w+fri(?:a|tt)?\b", " ", text.lower())
+    text = re.sub(rf"\b(?:utan|ej|uden|uten|without)\s+\w+|{WITHOUT}", " ", text.lower())
     found = [key for key in allergens if PATTERNS[key].search(text)]
     return found + [word for word in other if _stem(word.lower()) in text]
 
@@ -133,7 +140,7 @@ def contains(text, allergens, other=()):
 def relevant(name, allergens):
     """Allergenerna att leta efter i varan. En glutenfri pasta stoppas inte som pasta, men måste godkännas ändå."""
     lower = name.lower()
-    return [key for key in allergens if key not in FREE_FROM or FREE_FROM[key] not in lower]
+    return [key for key in allergens if key not in FREE_FROM or not FREE_FROM[key].search(lower)]
 
 
 def judge(name, allergens, other=(), declared=()):
@@ -156,9 +163,9 @@ def judge(name, allergens, other=(), declared=()):
 
 def mentioned(text, names, allergens, other=()):
     """Det i receptets text som familjen undviker, även om det saknas bland ingredienserna i names."""
-    free = {key for key, word in FREE_FROM.items() if key in allergens and any(word in name.lower() for name in names)}
+    free = {key for key, word in FREE_FROM.items() if key in allergens and any(word.search(name.lower()) for name in names)}
     hits = contains(text, [key for key in allergens if key not in free], other)
     # Stegen säger ofta bara "pastan" om den glutenfria pastan. Vetemjöl är däremot alltid vetemjöl.
-    if "gluten" in free and GRAINS.search(re.sub(r"\b\w+fri(?:a|tt)?\s+\w+", " ", text.lower())):
+    if "gluten" in free and GRAINS.search(re.sub(rf"(?:{WITHOUT})\s+\w+", " ", text.lower())):
         hits.append("gluten")
     return hits

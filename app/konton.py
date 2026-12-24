@@ -8,6 +8,8 @@ import time
 import unicodedata
 from datetime import datetime, timedelta, timezone
 
+from .sprak import _
+
 ROLES = {"admin": "Administratör", "medlem": "Familjemedlem"}
 SESSION_DAYS = 30
 MIN_PASSWORD, MAX_PASSWORD = 8, 200
@@ -25,7 +27,7 @@ class KontoFel(Exception):
 
 def _scrypt(password, salt, rounds):
     if not AT_ONCE.acquire(timeout=PATIENCE):
-        raise KontoFel("Många försöker logga in just nu. Försök igen om en stund.")
+        raise KontoFel(_("Många försöker logga in just nu. Försök igen om en stund."))
     try:
         return hashlib.scrypt(password.encode(), salt=salt, p=rounds, **SCRYPT)
     finally:
@@ -86,17 +88,17 @@ class Konton:
     @staticmethod
     def _valid_password(password):
         if not MIN_PASSWORD <= len(password) <= MAX_PASSWORD:
-            raise KontoFel(f"Lösenordet ska ha mellan {MIN_PASSWORD} och {MAX_PASSWORD} tecken.")
+            raise KontoFel(_("Lösenordet ska ha mellan {low} och {high} tecken.", low=MIN_PASSWORD, high=MAX_PASSWORD))
 
     def create(self, name, password, role, first=False):
         name = _clean(name)
         if not 1 <= len(name) <= 40:
-            raise KontoFel("Namnet ska ha mellan 1 och 40 tecken.")
+            raise KontoFel(_("Namnet ska ha mellan 1 och 40 tecken."))
         if role not in ROLES:
-            raise KontoFel("Välj en behörighet.")
+            raise KontoFel(_("Välj en behörighet."))
         self._valid_password(password)
         if first and self.any():  # Sidan är öppen för alla, så försöket ska inte kosta någon uträkning.
-            raise KontoFel(NOT_FIRST)
+            raise KontoFel(_(NOT_FIRST))
         hashed = hash_password(password)
         with self.lager.db() as db:
             # Villkoret i samma sats gör att två samtidiga försök inte kan skapa var sitt konto.
@@ -104,7 +106,7 @@ class Konton:
                               "(SELECT 1 FROM anvandare WHERE ? OR svensk(namn) = svensk(?))",
                               (name, hashed, role, first, name)).rowcount
         if not made:
-            raise KontoFel(NOT_FIRST if first else "Namnet är upptaget.")
+            raise KontoFel(_(NOT_FIRST if first else "Namnet är upptaget."))
 
     def login(self, name, password, address):
         """Returnerar en sessionsnyckel, eller kastar KontoFel."""
@@ -112,15 +114,15 @@ class Konton:
         with self._lock:
             now = time.monotonic()
             self._failures = {k: v for k, v in self._failures.items() if now - v[1] < LOCK_SECONDS}
-            count, _ = self._failures.get(attempt, (0, 0))
-            from_address = sum(tries for (where, _), (tries, _) in self._failures.items() if where == address)
+            count, _when = self._failures.get(attempt, (0, 0))
+            from_address = sum(tries for (where, _name), (tries, _when) in self._failures.items() if where == address)
             if count >= MAX_FAILURES or from_address >= MAX_FROM_ADDRESS:
-                raise KontoFel("För många försök. Vänta fem minuter och försök igen.")
+                raise KontoFel(_("För många försök. Vänta fem minuter och försök igen."))
             self._failures[attempt] = (count + 1, now)
         user = self.find(name)
         correct = check_password(password[:MAX_PASSWORD], user["losenord"] if user else UNKNOWN)
         if not user or not correct:
-            raise KontoFel("Fel namn eller lösenord.")
+            raise KontoFel(_("Fel namn eller lösenord."))
         with self._lock:
             self._failures.pop(attempt, None)
         if _is_weak(user["losenord"]):  # Nu när lösenordet är känt kan det hashas starkare.
@@ -160,12 +162,12 @@ class Konton:
         with self.lager.db() as db:
             stored = db.execute("SELECT losenord FROM anvandare WHERE id = ?", (user_id,)).fetchone()["losenord"]
         if not check_password(old[:MAX_PASSWORD], stored):
-            raise KontoFel("Det nuvarande lösenordet stämmer inte.")
+            raise KontoFel(_("Det nuvarande lösenordet stämmer inte."))
         self.set_password(user_id, new, keep_token=token)
 
     def set_role(self, user_id, role):
         if role not in ROLES:
-            raise KontoFel("Välj en behörighet.")
+            raise KontoFel(_("Välj en behörighet."))
         with self.lager.db() as db:
             db.execute("UPDATE anvandare SET roll = ? WHERE id = ?", (role, user_id))
             self._require_admin(db)
@@ -178,4 +180,4 @@ class Konton:
     @staticmethod
     def _require_admin(db):
         if not db.execute("SELECT 1 FROM anvandare WHERE roll = 'admin'").fetchone():
-            raise KontoFel("Det måste finnas minst en administratör.")
+            raise KontoFel(_("Det måste finnas minst en administratör."))

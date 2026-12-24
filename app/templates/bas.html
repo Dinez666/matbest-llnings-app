@@ -1,12 +1,12 @@
 <!doctype html>
-<html lang="sv">
+<html lang="{{ LANG() }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f8faf0" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#11140f" media="(prefers-color-scheme: dark)">
   {% if job.running and refresh_path is defined %}<noscript><meta http-equiv="refresh" content="4;url={{ refresh_path }}"></noscript>{% endif %}
-  <title>{% block title %}{% endblock %} · Matbeställning</title>
+  <title>{% block title %}{% endblock %} · {{ _("Matbeställning") }}</title>
   <link rel="manifest" href="/static/manifest.webmanifest">
   <link rel="icon" href="/static/ikon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/static/stil.css?v={{ STATIC }}">
@@ -16,30 +16,30 @@
   {% if user and not setup %}
   {% set path = request.url.path %}
   {% set section = "/" if path.startswith(("/ratt/", "/maltid/")) else "/inkop" if path == "/bestall" else "/recept" if path.startswith("/recept/") else path if path in ("/", "/inkop", "/recept", "/erbjudanden") else "/mer" %}
-  <nav aria-label="Meny">
+  <nav aria-label="{{ _('Meny') }}">
     {% for href, label, name in [("/", "Vecka", "calendar_month"), ("/inkop", "Inköp", "shopping_cart"), ("/recept", "Recept", "menu_book"), ("/erbjudanden", "Rea", "sell"), ("/mer", "Mer", "more_horiz")] %}
-    <a href="{{ href }}" {% if section == href %}aria-current="{{ "page" if path == href else "true" }}"{% endif %}><span class="markor">{{ ikon(name ~ ("-fill" if section == href else "")) }}</span>{{ label }}</a>
+    <a href="{{ href }}" {% if section == href %}aria-current="{{ "page" if path == href else "true" }}"{% endif %}><span class="markor">{{ ikon(name ~ ("-fill" if section == href else "")) }}</span>{{ _(label) }}</a>
     {% endfor %}
   </nav>
   {% endif %}
-  <main{% if refresh_path is defined %} data-sida="{{ refresh_path }}"{% endif %}>
-  {% if user and not setup and path != section %}<a class="ikonknapp" href="{{ section }}" aria-label="Tillbaka">{{ ikon("arrow_back") }}</a>{% endif %}
+  <main{% if refresh_path is defined %} data-sida="{{ refresh_path }}"{% endif %} data-texter="{{ JS() | tojson | forceescape }}">
+  {% if user and not setup and path != section %}<a class="ikonknapp" href="{{ section }}" aria-label="{{ _('Tillbaka') }}">{{ ikon("arrow_back") }}</a>{% endif %}
   {% if setup %}
   <div class="guide">
-    <p>Steg {{ setup.number }} av {{ setup.steps | length }}: {{ setup.steps[setup.number - 1][2] }}</p>
-    <progress max="{{ setup.steps | length }}" value="{{ setup.number }}" aria-label="Uppstart"></progress>
+    <p>{{ _("Steg {number} av {total}: {title}", number=setup.number, total=setup.steps | length, title=_(setup.steps[setup.number - 1][2])) }}</p>
+    <progress max="{{ setup.steps | length }}" value="{{ setup.number }}" aria-label="{{ _('Uppstart') }}"></progress>
   </div>
   {% endif %}
   {% block content %}{% endblock %}
   {% if setup %}
   <div class="guide-val">
-    {% if setup.back %}<a href="{{ setup.back }}">Tillbaka</a>{% endif %}
-    {% if setup.next %}{% if notice or setup.number == 5 %}<a class="knapp" href="{{ setup.next }}">Nästa steg</a>
-    {% else %}<a href="{{ setup.next }}">Hoppa över</a>{% endif %}
-    {% else %}<form method="post" action="/uppstart"><button type="submit" name="gor" value="klar">Klar, öppna appen</button></form>{% endif %}
+    {% if setup.back %}<a href="{{ setup.back }}">{{ _("Tillbaka") }}</a>{% endif %}
+    {% if setup.next %}{% if notice or setup.number == 5 %}<a class="knapp" href="{{ setup.next }}">{{ _("Nästa steg") }}</a>
+    {% else %}<a href="{{ setup.next }}">{{ _("Hoppa över") }}</a>{% endif %}
+    {% else %}<form method="post" action="/uppstart"><button type="submit" name="gor" value="klar">{{ _("Klar, öppna appen") }}</button></form>{% endif %}
   </div>
-  <p class="hjalp">Allt går att hoppa över och fylla i senare under Mer.</p>
-  {% if setup.next %}<form method="post" action="/uppstart"><button type="submit" name="gor" value="klar" class="lank">Avsluta guiden</button></form>{% endif %}
+  <p class="hjalp">{{ _("Allt går att hoppa över och fylla i senare under Mer.") }}</p>
+  {% if setup.next %}<form method="post" action="/uppstart"><button type="submit" name="gor" value="klar" class="lank">{{ _("Avsluta guiden") }}</button></form>{% endif %}
   {% endif %}
   </main>
 </body>

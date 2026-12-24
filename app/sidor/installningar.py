@@ -2,13 +2,16 @@
 
 from datetime import datetime, timedelta, timezone
 
-from fastapi import Form, Request
+from fastapi import Form, HTTPException, Request
 from starlette.concurrency import run_in_threadpool
 
-from .. import butiker, installningar, planering
+from .. import butiker, installningar, planering, prej, sprak
 from ..ai import PROVIDERS, AiFel
+from ..lander import LANDER, of
 from ..nycklar import FIELDS, OLLAMA, NyckelFel
-from ..primat import CHAINS, PrimatError
+from ..primat import CHAINS
+from ..priskalla import PrisFel
+from ..sprak import _
 from .gemensamt import ADMIN, SETUP, go
 
 STORES_KEY = "butiker:" + ",".join(CHAINS)  # En ny kedja gör att listan hämtas på nytt.
@@ -27,11 +30,25 @@ def routes(app, t, page):
     def more(request: Request):
         return page(request, "mer.html", settings=t.family(), store=t.store(), ai=ai.config())
 
+    @app.post("/sprak", dependencies=ADMIN)
+    def choose_language(sprak_: str = Form("", alias="sprak")):
+        if sprak_ not in sprak.LANGUAGES:
+            raise HTTPException(422)
+        lager.set(sprak.KEY, sprak_)
+        sprak.use(sprak_)
+        return go("/mer")
+
     # Familjen
+
+    def family_page(request, settings, errors, status_code=200):
+        """foreign är butikens språk, om det är ett annat än appens. Egna allergier måste skrivas på det."""
+        language = LANDER[t.country()].language
+        return page(request, "installningar.html", status_code, settings=settings, errors=errors,
+                    foreign=sprak.LANGUAGES[language] if language != sprak.current() else None)
 
     @app.get("/installningar", dependencies=ADMIN)
     def show_settings(request: Request):
-        return page(request, "installningar.html", settings=t.family() or installningar.DEFAULTS, errors=[])
+        return family_page(request, t.family() or installningar.DEFAULTS, [])
 
     @app.post("/installningar", dependencies=ADMIN)
     async def save_settings(request: Request):
@@ -40,7 +57,7 @@ def routes(app, t, page):
     def store_settings(request, form):
         settings, errors = installningar.parse(form)
         if errors:
-            return page(request, "installningar.html", 422, settings=settings, errors=errors)
+            return family_page(request, settings, errors, 422)
         lager.set("installningar", settings)
         return page.after("/installningar")
 
@@ -52,31 +69,40 @@ def routes(app, t, page):
             return stores
         try:
             fresh = primat.stores()
-        except PrimatError:
+        except PrisFel:
             if stores:
                 return stores
             raise
         lager.set(STORES_KEY, fresh)
         return fresh
 
+    def store_page(request, land, status_code=200, **values):
+        return page(request, "butik.html", status_code, store=t.store(), land=land,
+                    **{"query": "", "chain": "", "results": prej.stores() if land == "dk" else None, "error": None, **values})
+
     @app.get("/butik", dependencies=ADMIN)
-    def find_store(request: Request, q: str = "", kedja: str = ""):
+    def find_store(request: Request, q: str = "", kedja: str = "", land: str = ""):
+        land = land if land in LANDER else "se" if q else t.country()
+        if land == "dk":
+            return store_page(request, land)
         query, chain = butiker.normalize_query(q), kedja if kedja in CHAINS else ""
         results, error = None, None
         if query:
             try:
                 results = butiker.search(load_stores(), query, primat.locate(query), chain)
-            except PrimatError as problem:
+            except PrisFel as problem:
                 error = str(problem)
-        return page(request, "butik.html", store=t.store(), query=query, chain=chain, results=results, error=error)
+        return store_page(request, land, query=query, chain=chain, results=results, error=error)
 
     @app.post("/butik", dependencies=ADMIN)
     def choose_store(request: Request, butik: str = Form("")):
-        chosen = next((s for s in lager.value(STORES_KEY, []) if s["key"] == butik), None)
+        chosen = next((s for s in [*prej.stores(), *lager.value(STORES_KEY, [])] if s["key"] == butik), None)
         if not chosen:
-            return page(request, "butik.html", 422, store=t.store(), query="", chain="", results=None,
-                        error="Butiken hittades inte. Sök igen.")
+            return store_page(request, of(butik), 422, error=_("Butiken hittades inte. Sök igen."))
+        before = t.country()
         lager.set("butik", chosen)
+        if before != t.country() and (t.family() or {}).get("other_allergies"):
+            return go("/installningar")  # Egna allergier är skrivna på det förra landets språk och måste ses över.
         return page.after("/butik")
 
     # Nycklarna
@@ -100,13 +126,15 @@ def routes(app, t, page):
             changes = keys.save(values, remove)
         except NyckelFel as error:
             return keys_page(request, error=str(error), status_code=422)
-        if changes.get("PRIMAT_API_KEY"):
-            try:
-                primat.check()
-            except PrimatError as error:
-                return keys_page(request, error=f"Sparat, men Primat fungerar inte. {error}")
-            return keys_page(request, notice="Sparat. Primat svarar.")
-        return keys_page(request, notice="Sparat.")
+        for name, source in (("PRIMAT_API_KEY", primat), ("PREJ_API_KEY", t.prej)):
+            if changes.get(name):
+                service = FIELDS[name]["name"]
+                try:
+                    source.check()
+                except PrisFel as error:
+                    return keys_page(request, error=_("Sparat, men {name} fungerar inte. {error}", name=service, error=error))
+                return keys_page(request, notice=_("Sparat. {name} svarar.", name=service))
+        return keys_page(request, notice=_("Sparat."))
 
     # AI:n
 
@@ -124,7 +152,7 @@ def routes(app, t, page):
             ai.configure(leverantor, modell, tak.replace(" ", "").replace("\u00a0", ""))
         except AiFel as error:
             return ai_page(request, error=str(error), status_code=422)
-        return ai_page(request, notice="Sparat.")
+        return ai_page(request, notice=_("Sparat."))
 
     @app.post("/ai/prova", dependencies=ADMIN)
     def try_ai(request: Request):
@@ -134,4 +162,4 @@ def routes(app, t, page):
             text = str(answer.get("svar", "")) if isinstance(answer, dict) else ""
         except AiFel as error:
             return ai_page(request, error=str(error))
-        return ai_page(request, notice=f"AI:n fungerar. Den svarade: {text[:100]}")
+        return ai_page(request, notice=_("AI:n fungerar. Den svarade: {answer}", answer=text[:100]))

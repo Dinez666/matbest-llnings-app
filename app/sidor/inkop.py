@@ -43,7 +43,9 @@ def routes(app, t, page):
             buy = [i for i in items if not i.get("pantry")]
             return {"buy": buy, "ask": [i for i in items if i.get("pantry") and not i.get("home")],
                     "home": [i for i in items if i.get("home")], "total": inkop.total(buy),
-                    "stopped": [i for i in items if i["stops"]], "changed": bool(plan and not plan["godkand"])}
+                    "stopped": [i for i in items if i["stops"]],
+                    "linked": any(i.get("products") and i["products"][0].get("link") for i in buy),
+                    "changed": bool(plan and not plan["godkand"])}
 
         return shopping_page(request, "inkop.html", view)
 
@@ -104,7 +106,7 @@ def routes(app, t, page):
             compare(item, 0)
         if not item["home"]:
             item["staple"] = True
-            search = Varusok(lager, t.primat, store_key)
+            search = Varusok(lager, t.source(store_key), store_key)
             inkop.find_products(item, t.family(), search, lager.value("varuval", {}).get(store_key, {}))
             search.save()
             t.labels.check_now(item, allergens())

@@ -15,6 +15,8 @@ from xml.etree import ElementTree
 
 import httpx
 
+from .sprak import _
+
 SITES = {
     "arla": {"name": "Arla", "host": "www.arla.se", "path": "/recept/",
              "list": "https://www.arla.se/sitemap.xml?type=Modules.Recipes.Business.SitemapUrlWriter.RecipeSitemapUrlWriter"},
@@ -113,7 +115,7 @@ class Receptsajter:
 
     def _get(self, url, host):
         """Följer bara omdirigeringar inom samma sajt."""
-        for _ in range(4):
+        for _attempt in range(4):
             parts = urlsplit(url)
             if parts.scheme != "https" or parts.netloc != host:
                 return None
@@ -145,8 +147,8 @@ class Receptsajter:
         if found:
             self.lager.set(key, found)
         elif not saved:
-            raise ReceptFel(f"Det gick inte att hämta recept från {info['name']} just nu. "
-                            "Försök senare eller låt AI:n skapa recepten.")
+            raise ReceptFel(_("Det gick inte att hämta recept från {site} just nu. Försök senare eller låt AI:n skapa recepten.",
+                              site=info["name"]))
         return found or saved
 
     def candidates(self, sites, meals, words, seen):

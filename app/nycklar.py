@@ -33,7 +33,8 @@ class Nycklar:
     def secrets(self):
         """Alla hemliga värden, så att de kan strykas ur text som lämnar appen."""
         mealie = self.lager.value("mealie", {}).get("token") or self.env.get("MEALIE_TOKEN", "").strip()
-        values = [*(self.get(name) for name in FIELDS), mealie, self.lager.value("kalendernyckel", "")]
+        values = [*(self.get(name) for name in FIELDS), mealie, self.lager.value("kalendernyckel", ""),
+                  self.lager.value("homeassistant", {}).get("webhook", "")]
         return [value for value in values if len(value) >= 8]
 
     def save(self, values, remove=()):

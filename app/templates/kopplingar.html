@@ -31,6 +31,28 @@
   <label class="text">{{ _("Länk för sensorn") }} <input type="text" value="{{ address }}.json" readonly></label>
 </section>
 <section>
+  <h2>{{ _("Inköpslistan i Home Assistant") }}</h2>
+  <p>{{ _("Skicka inköpslistan till en lista i Home Assistant och handla från appen där. Det fungerar för alla butiker.") }}</p>
+  <form method="post" action="/kopplingar/homeassistant" class="falt">
+    <label>{{ _("Adress") }} <input type="text" inputmode="url" name="adress" value="{{ home.url }}" placeholder="http://192.168.1.10:8123" required autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+    <label>{{ _("Listans namn i Home Assistant") }} <input type="text" name="lista" value="{{ home.list or "todo.inkopslista" }}" required autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+    <p class="hjalp">{{ _("Namnet börjar med todo och står under Inställningar, Enheter och tjänster, Entiteter.") }}</p>
+    <button type="submit">{{ _("Spara och prova") }}</button>
+  </form>
+  {% if home.ready %}
+  <ol class="steg">
+    <li>{{ _("Öppna Inställningar, Automationer och scener i Home Assistant och skapa en ny, tom automation.") }}</li>
+    <li>{{ _("Välj Redigera i YAML i menyn, byt ut allt mot texten nedan och spara.") }}</li>
+    <li>{{ _("Tryck på Skicka till Home Assistant på inköpslistan här och se att varorna kommer fram.") }}</li>
+  </ol>
+  <label class="text">{{ _("Automation") }} <textarea rows="8" readonly spellcheck="false">{{ home.automation }}</textarea></label>
+  <p class="hjalp">{{ _("Texten innehåller en hemlig kod, så dela den inte. Byter ni lista behöver automationen bytas ut. Det ni bockar av i Home Assistant syns inte här.") }}</p>
+  <details class="inre"><summary>{{ _("Sluta skicka inköpslistan") }}</summary>
+    <form method="post" action="/kopplingar/homeassistant/koppla-fran"><p>{{ _("Ta också bort automationen i Home Assistant. Varorna ligger kvar där.") }}</p><button type="submit" class="svag">{{ _("Koppla från") }}</button></form>
+  </details>
+  {% endif %}
+</section>
+<section>
   <h2>{{ _("Mealie") }}</h2>
   <p>{{ _("När ni godkänner en vecka läggs recepten och måltiderna in i Mealie. Måltider som ni själva har lagt in där rörs inte.") }}</p>
   <form method="post" action="/kopplingar/mealie" class="falt">

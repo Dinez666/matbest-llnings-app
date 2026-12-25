@@ -24,7 +24,7 @@ porten, så byt den i Home Assistant.
 
 **Trafik ut.** Appen behöver nå `primat.nu` eller `api.prej.app`, AI-leverantören och
 `world.openfoodfacts.org` på port 443. På hemmanätet når den Mealie (ofta port
-`9925`) och Ollama (`11434`), om ni använder dem. Ingen port behöver öppnas i
+`9925`), Home Assistant (`8123`) och Ollama (`11434`), om ni använder dem. Ingen port behöver öppnas i
 routern.
 
 **Vanliga kommandon**, från mappen `matbest-llnings-app`:

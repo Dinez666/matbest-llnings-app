@@ -1,4 +1,4 @@
-# Kalender, Home Assistant och Mealie
+# Kalender, Home Assistant, inköpslista och Mealie
 
 [Till README](../README.md)
 
@@ -45,6 +45,31 @@ rest:
       - name: Middag i morgon
         value_template: "{{ value_json.imorgon.middag | default('Inget planerat') }}"
 ```
+
+## Inköpslistan i Home Assistant
+
+Ingen butik har en öppen väg in till listan i sin egen app, så inköpslistan
+skickas till Home Assistant i stället. Det fungerar för alla butiker.
+
+1. Fyll i adressen till Home Assistant under Kopplingar, till exempel
+   `http://192.168.1.10:8123`, och listans namn, till exempel `todo.inkopslista`.
+2. Skapa en tom automation i Home Assistant, välj Redigera i YAML och klistra in
+   texten som appen visar.
+3. Tryck på **Skicka till Home Assistant** på inköpslistan.
+
+Det som är kvar att köpa läggs på listan, med antal och vara från butiken. Skickar
+ni igen läggs inga dubbletter till, och det som inte längre behövs tas bort. Varor som ni
+själva har skrivit in i Home Assistant rörs inte. Listan skickas bara när någon
+trycker på knappen, och det som bockas av i Home Assistant syns inte i matappen.
+Skickar ni igen läggs därför även det som är avbockat bara där till på nytt.
+
+Kommer inga varor fram, kontrollera att automationen är påslagen och att texten är
+den som appen visar nu. Home Assistant svarar likadant även när automationen saknas,
+så appen kan inte se felet.
+
+Appen använder en webhook och ingen nyckel till Home Assistant, eftersom en nyckel
+ger tillgång till hela hemmet. Koden i automationen kan bara ändra den här listan,
+och bara från hemmanätet.
 
 ## Mealie
 

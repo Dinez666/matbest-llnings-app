@@ -92,6 +92,7 @@ något.
 
 - Egna konton för familjen, som administratör eller familjemedlem
 - Maten i kalendern, i Home Assistant och i Mealie
+- Inköpslistan i Home Assistant, för alla butiker
 - Månadstak för AI:n, och ljust eller mörkt läge
 
 <p>

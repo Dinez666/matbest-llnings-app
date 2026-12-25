@@ -4,8 +4,10 @@ from fastapi import Form, HTTPException, Request
 from fastapi.responses import JSONResponse
 
 from .. import inkop, installningar
+from ..homeassistant import HomeAssistantFel
 from ..prisdata import Varusok
 from ..skafferi import compare, identify
+from ..sprak import _
 from .gemensamt import amount, go
 
 
@@ -27,16 +29,15 @@ def routes(app, t, page):
 
     # Visa listan
 
-    def shopping_page(request, template, view):
+    def shopping_page(request, template, view, **context):
         """view får listans varor, märkta enligt allergierna som gäller nu, och ger det som mallen behöver."""
         settings, items = t.family() or installningar.DEFAULTS, lager.shopping()
         version = inkop.version(items)
         return page(request, template, version=version, info=lager.value("inkopsinfo", {}),
                     allergies=bool(settings["allergens"] or settings["other_allergies"]),
-                    **view(t.labels.mark(items, settings)))
+                    home_assistant=t.homeassistant.ready, **view(t.labels.mark(items, settings)), **context)
 
-    @app.get("/inkop")
-    def show_shopping(request: Request):
+    def list_page(request, **context):
         plan = t.week.plan()
 
         def view(items):
@@ -47,7 +48,22 @@ def routes(app, t, page):
                     "linked": any(i.get("products") and i["products"][0].get("link") for i in buy),
                     "changed": bool(plan and not plan["godkand"])}
 
-        return shopping_page(request, "inkop.html", view)
+        return shopping_page(request, "inkop.html", view, **context)
+
+    @app.get("/inkop")
+    def show_shopping(request: Request):
+        return list_page(request)
+
+    @app.post("/inkop/homeassistant")
+    def send_to_home_assistant(request: Request):
+        items = t.labels.mark(lager.shopping(), t.family() or installningar.DEFAULTS)
+        if not t.homeassistant.ready or any(i["stops"] for i in items):
+            raise HTTPException(422)
+        try:
+            count = t.homeassistant.send([i for i in items if not i.get("pantry")])
+        except HomeAssistantFel as error:
+            return list_page(request, error=str(error))
+        return list_page(request, notice=_("Skickat till Home Assistant. Varor kvar att köpa: {count}.", count=count))
 
     @app.get("/bestall")
     def order_online(request: Request):

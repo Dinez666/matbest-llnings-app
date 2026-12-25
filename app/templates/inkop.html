@@ -10,12 +10,15 @@
 {% block content %}
 <h1>{{ _("Inköpslista") }}</h1>
 {% include "_jobb.html" %}
+{% if notice %}<p class="notis" role="status">{{ notice }}</p>{% endif %}
+{% if error %}<p class="fel" role="alert">{{ error }}</p>{% endif %}
 {% if changed and buy and not job.running %}<p class="fel">{{ _("Veckan har ändrats sedan listan skapades. Godkänn veckan igen för att uppdatera listan.") }}</p>{% endif %}
 {% set land = land_of(info.nyckel) %}
 {% if total %}<p><strong>{{ _("Ungefär {price}", price=total | kronor) }}</strong>{% if info.butik %} {{ _("på {store}", store=info.butik) }}{% endif %}<br><span class="hjalp">{% if land == "dk" %}{{ _("Hela förpackningar, med kampanjpris där det finns. Ordinarie priser kan vara några dagar gamla, och äldre under Byt vara.") }}{% else %}{{ _("Hela förpackningar, med kampanjpris och medlemspris där det finns. Ordinarie priser kan vara upp till två veckor gamla, och äldre under Byt vara.") }}{% endif %}</span></p>{% endif %}
 {% if stopped %}<p class="fel" role="alert">{{ _("Det här på listan stämmer inte med allergierna: {names}. Byt rätterna under {week} och godkänn igen.", names=stopped | map(attribute="name") | join(", "), week=('<a href="/">%s</a>' | safe) % _("Vecka")) }}</p>{% endif %}
 {% if allergies and buy %}<p class="fel">{{ _("Läs etiketten på varje vara. Appen kan varna för allergener, men aldrig lova att en vara är säker.") }}</p>{% endif %}
 {% if linked %}<p><a class="knapp" href="/bestall">{{ ikon("shopping_cart") }}{{ _("Beställ på nätet") }}</a></p>{% endif %}
+{% if home_assistant and buy and not stopped %}<form method="post" action="/inkop/homeassistant" class="skicka"><button type="submit" class="svag">{{ _("Skicka till Home Assistant") }}</button></form>{% endif %}
 {% if buy %}
 <ul class="varor lista kort">
   {% for i in buy %}

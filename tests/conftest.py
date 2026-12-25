@@ -9,6 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.ai import Ai
+from app.homeassistant import HomeAssistant
 from app.kalender import SWEDEN
 from app.konton import Konton
 from app.lager import Lager
@@ -121,6 +122,24 @@ class FakeAi:
         return httpx.Response(200, json={"message": {"content": json.dumps({"ratter": dishes})}, "done_reason": "stop"})
 
 
+class FakeHome:
+    """Home Assistant: svarar på adresskontrollen och sparar det som webhooken får."""
+
+    def __init__(self):
+        self.sent, self.status, self.name = [], 200, "Home Assistant"
+
+    def __call__(self, request):
+        if request.url.path == "/manifest.json":
+            return httpx.Response(self.status, json={"name": self.name})
+        self.sent.append((request.url.path, json.loads(request.content)))
+        return httpx.Response(self.status)
+
+
+@pytest.fixture
+def home():
+    return FakeHome()
+
+
 @pytest.fixture
 def fake():
     return FakePrimat()
@@ -143,14 +162,15 @@ def lager(tmp_path):
 
 
 @pytest.fixture
-def app(fake, fake_ai, off, lager):
+def app(fake, fake_ai, off, home, lager):
     def food_facts(request):
         code = request.url.path.rsplit("/", 1)[1].removesuffix(".json")
         return httpx.Response(200, json={"product": off[code]}) if code in off else httpx.Response(404)
 
     return create_app(lager, Primat("nyckel", transport=httpx.MockTransport(fake)),
                       Ai(lager, {"OLLAMA_URL": "http://ollama"}, httpx.MockTransport(fake_ai)),
-                      httpx.Client(transport=httpx.MockTransport(food_facts)), off_pause=0)
+                      httpx.Client(transport=httpx.MockTransport(food_facts)), off_pause=0,
+                      homeassistant=HomeAssistant(lager, httpx.MockTransport(home)))
 
 
 @pytest.fixture

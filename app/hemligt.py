@@ -13,7 +13,7 @@ from pathlib import Path
 from cryptography.fernet import Fernet, InvalidToken
 
 FILE = "hemlig.nyckel"
-SECRET = ("nycklar", "mealie", "kalendernyckel")  # Värden i tabellen data som krypteras.
+SECRET = ("nycklar", "mealie", "kalendernyckel", "homeassistant")  # Värden i tabellen data som krypteras.
 MARK = "krypterat:"
 
 

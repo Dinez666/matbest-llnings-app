@@ -20,7 +20,7 @@ MEMBER = {("GET", "/"), ("GET", "/mer"), ("GET", "/losenord"), ("POST", "/loseno
           ("POST", "/inkop/{item_id}/ta-bort"), ("POST", "/inkop/{item_id}/byt"), ("POST", "/omdome"),
           ("POST", "/inkop/{item_id}/hemma"), ("POST", "/inkop/{item_id}/extra"), ("GET", "/skafferi"),
           ("POST", "/skafferi"), ("POST", "/skafferi/slut"),
-          ("POST", "/skafferi/mangd")}
+          ("POST", "/skafferi/mangd"), ("POST", "/inkop/homeassistant")}
 
 
 def routes(app):

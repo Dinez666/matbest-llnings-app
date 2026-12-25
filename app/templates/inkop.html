@@ -10,7 +10,8 @@
 {% block content %}
 <h1>{{ _("Inköpslista") }}</h1>
 {% include "_jobb.html" %}
-{% if notice %}<p class="notis" role="status">{{ notice }}</p>{% endif %}
+{% if notice %}<div class="notis" role="status">{{ notice }}{% if undo %}
+  <form method="post" action="/inkop/alla-klara">{% for id in undo %}<input type="hidden" name="vara" value="{{ id }}">{% endfor %}<button class="lank" name="klar" value="0">{{ _("Ångra") }}</button></form>{% endif %}</div>{% endif %}
 {% if error %}<p class="fel" role="alert">{{ error }}</p>{% endif %}
 {% if changed and buy and not job.running %}<p class="fel">{{ _("Veckan har ändrats sedan listan skapades. Godkänn veckan igen för att uppdatera listan.") }}</p>{% endif %}
 {% set land = land_of(info.nyckel) %}
@@ -18,12 +19,14 @@
 {% if stopped %}<p class="fel" role="alert">{{ _("Det här på listan stämmer inte med allergierna: {names}. Byt rätterna under {week} och godkänn igen.", names=stopped | map(attribute="name") | join(", "), week=('<a href="/">%s</a>' | safe) % _("Vecka")) }}</p>{% endif %}
 {% if allergies and buy %}<p class="fel">{{ _("Läs etiketten på varje vara. Appen kan varna för allergener, men aldrig lova att en vara är säker.") }}</p>{% endif %}
 {% if linked %}<p><a class="knapp" href="/bestall">{{ ikon("shopping_cart") }}{{ _("Beställ på nätet") }}</a></p>{% endif %}
+{% if buy and not stopped %}<p class="skicka"><button type="button" class="svag" id="kopiera" hidden>{{ _("Kopiera listan") }}</button></p>
+<p class="notis" id="kopierat" role="status" hidden></p>{% endif %}
 {% if home_assistant and buy and not stopped %}<form method="post" action="/inkop/homeassistant" class="skicka"><button type="submit" class="svag">{{ _("Skicka till Home Assistant") }}</button></form>{% endif %}
 {% if buy %}
 <ul class="varor lista kort">
   {% for i in buy %}
   {% set p = i.products[0] if i.products else none %}
-  <li class="{{ "klar" if i.done }}">
+  <li class="{{ "klar" if i.done }}" data-rad="{{ i | rad }}">
     {{ bock(i) }}
     <div class="vara">
       <strong>{{ i.name }}</strong> <span class="hjalp">{{ i | behov }}</span>
@@ -45,6 +48,7 @@
   </li>
   {% endfor %}
 </ul>
+{% if buy | rejectattr("done") | list %}<form method="post" action="/inkop/alla-klara" class="skicka">{% for i in buy %}{% if not i.done %}<input type="hidden" name="vara" value="{{ i.id }}">{% endif %}{% endfor %}<button class="svag" name="klar" value="1">{{ _("Allt inköpt") }}</button></form>{% endif %}
 {% elif not job.running %}<p>{{ _("Listan är tom. Den fylls när en administratör godkänner veckan.") }}</p>{% endif %}
 <form method="post" action="/inkop/lagg-till" class="rad lagg-till">
   <label>{{ _("Lägg till något eget") }} <input type="text" name="vara" required maxlength="80" autocomplete="off"></label>

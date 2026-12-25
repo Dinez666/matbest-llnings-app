@@ -229,3 +229,16 @@ def total(items):
 
 def warnings_text(hits):
     return ", ".join(_(ALLERGENS.get(hit, hit)).lower() for hit in hits)
+
+
+def item_text(item):
+    """Varan på en rad, för andra appar. Till exempel "mjölk: 2 × Mellanmjölk, Arla, 1,5 l"."""
+    product = next(iter(item.get("products") or []), None)
+    if product:
+        details = ", ".join(filter(None, (product["name"], product.get("brand"), product.get("package"))))
+        text = f"{item['name']}: {product['count']} × {details}"
+    else:
+        text = ", ".join(filter(None, (item["name"], need_text(item))))
+    if item.get("warning"):
+        text += f" ({_('Kan innehålla {allergens}', allergens=warnings_text(item['warning']))})"
+    return text

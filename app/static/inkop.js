@@ -58,3 +58,34 @@ async function sync() {
 
 setInterval(sync, 10000);
 document.addEventListener("visibilitychange", sync);
+
+// Kopierar det som är kvar att köpa, en vara per rad. Keep och Anteckningar gör då varje rad till en egen kryssruta.
+// navigator.clipboard finns bara på https, och appen används oftast över http på hemmanätet.
+const copyButton = document.querySelector("#kopiera");
+
+function copy(text) {
+  const area = document.createElement("textarea");
+  area.value = text;
+  area.readOnly = true;
+  document.querySelector("#kopierat").after(area);
+  area.select();
+  area.setSelectionRange(0, text.length);
+  const copied = document.execCommand("copy");
+  if (copied) area.remove(); // Annars ligger texten kvar, så att den går att kopiera för hand.
+  return copied;
+}
+
+if (copyButton) {
+  copyButton.hidden = false;
+  copyButton.addEventListener("click", () => {
+    const note = document.querySelector("#kopierat");
+    if (note.nextElementSibling?.matches("textarea")) note.nextElementSibling.remove();
+    const lines = [...document.querySelectorAll("li[data-rad]:not(.klar)")].map((row) => row.dataset.rad);
+    note.hidden = false;
+    if (!lines.length) note.textContent = translate("Det finns inget kvar att köpa.");
+    else note.textContent = translate(copy(lines.join("\n"))
+      ? "Kopierat. Klistra in i en anteckning och slå på kryssrutor där, så blir varje rad en ruta."
+      : "Det gick inte att kopiera. Markera texten och kopiera den själv.");
+    copyButton.focus();
+  });
+}

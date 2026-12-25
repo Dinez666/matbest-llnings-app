@@ -102,6 +102,9 @@ def test_leftovers_last_until_they_are_used(client, app, lager, fake_ai, pasta):
     for tick in ("1", "1", "0", "1"):
         client.post(f"/inkop/{bought['id']}/klar", data={"klar": tick})
     assert Skafferi(lager).all()[0]["mangd"] == 1500 and Skafferi(lager).all()[0]["kvar"] == 1000
+    for on in ("0", "1", "1"):
+        client.post("/inkop/alla-klara", data={"vara": bought["id"], "klar": on})
+    assert Skafferi(lager).all()[0]["mangd"] == 1500
     client.post("/veckoplan/godkann")  # Samma vecka igen drar inte av två gånger.
     wait(app)
     assert item(lager, "spaghetti")["home"] and Skafferi(lager).all()[0]["mangd"] == 1500

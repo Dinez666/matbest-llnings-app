@@ -46,6 +46,13 @@ rest:
         value_template: "{{ value_json.imorgon.middag | default('Inget planerat') }}"
 ```
 
+## Kopiera inköpslistan till en annan app
+
+**Kopiera listan** på inköpslistan kopierar det som är kvar att köpa, en vara per
+rad. Klistra in den i till exempel Google Keep eller Apples Anteckningar och slå på
+kryssrutor i anteckningen, så blir varje rad en egen ruta. Rutorna går inte att
+skicka med i själva kopian. Ändras listan får ni kopiera den på nytt.
+
 ## Inköpslistan i Home Assistant
 
 Ingen butik har en öppen väg in till listan i sin egen app, så inköpslistan

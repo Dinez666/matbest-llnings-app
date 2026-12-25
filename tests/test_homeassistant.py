@@ -3,7 +3,8 @@
 import httpx
 import pytest
 
-from app.homeassistant import HomeAssistant, HomeAssistantFel, item_text
+from app.homeassistant import HomeAssistant, HomeAssistantFel
+from app.inkop import item_text
 
 ADDRESS = "http://192.168.1.10:8123"
 FORM = {"adress": ADDRESS + "/", "lista": "todo.inkopslista"}

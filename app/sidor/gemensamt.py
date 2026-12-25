@@ -87,7 +87,9 @@ def static_version():
 # Texterna som skripten i static visar.
 SCRIPT_TEXTS = ("Visa det nya", "Klart.", "Listan har ändrats.", "Välj minst en dag.", "1 dag vald.", "{count} dagar valda.",
                 "Det gick inte att spara. Kontrollera anslutningen och försök igen.",
-                "Högst {max} dagar åt gången, ni har valt {count}.")
+                "Högst {max} dagar åt gången, ni har valt {count}.",
+                "Kopierat. Klistra in i en anteckning och slå på kryssrutor där, så blir varje rad en ruta.",
+                "Det finns inget kvar att köpa.", "Det gick inte att kopiera. Markera texten och kopiera den själv.")
 
 
 class Sida:
@@ -98,6 +100,7 @@ class Sida:
         self.templates = Jinja2Templates(directory=HERE / "templates")
         self.templates.env.filters.update(
             kronor=kronor, datum=date_text, datum_sist=last_day, tid=time_text, om_dagar=days_text, behov=inkop.need_text,
+            rad=inkop.item_text,
             varning=inkop.warnings_text, decimal=sprak.number, _t=_)
         self.templates.env.globals.update(
             _=_, LANG=sprak.current, LANGUAGES=sprak.LANGUAGES, JS=lambda: {text: _(text) for text in SCRIPT_TEXTS},

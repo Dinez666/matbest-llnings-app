@@ -8,7 +8,7 @@ import secrets
 
 import httpx
 
-from .inkop import need_text, warnings_text
+from .inkop import item_text
 from .sprak import _
 
 KEY, SENT = "homeassistant", "homeassistant-skickat"
@@ -52,19 +52,6 @@ actions:
 
 class HomeAssistantFel(Exception):
     """Fel med en text som kan visas för användaren."""
-
-
-def item_text(item):
-    """Raden som visas i Home Assistant, till exempel "mjölk: 2 × Mellanmjölk, Arla, 1,5 l"."""
-    product = next(iter(item.get("products") or []), None)
-    if product:
-        details = ", ".join(filter(None, (product["name"], product.get("brand"), product.get("package"))))
-        text = f"{item['name']}: {product['count']} × {details}"
-    else:
-        text = ", ".join(filter(None, (item["name"], need_text(item))))
-    if item.get("warning"):
-        text += f" ({_('Kan innehålla {allergens}', allergens=warnings_text(item['warning']))})"
-    return text
 
 
 class HomeAssistant:

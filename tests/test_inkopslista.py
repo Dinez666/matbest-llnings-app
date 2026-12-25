@@ -212,3 +212,28 @@ def test_removing_a_suggestion_leaves_the_approved_week(client, app, fake_ai, la
     plan(client, app)
     remove_all(client, app, lager)
     assert [e["ratt"]["titel"] for e in lager.value("kalender")] == ["Godkänd"] and lager.shopping()
+
+
+def test_everything_is_ticked_at_once_and_can_be_undone(client, member, app, fake_ai, lager):
+    prepare(client)
+    week(client, app, fake_ai, dish("1-middag", "Färs", ingredient("nötfärs"), ingredient("gul lök", 200),
+                                    ingredient("salt", 5, pantry=True)))
+    tick(client, lager, "nötfärs")
+    seen = [i["id"] for i in lager.shopping()]
+    client.post("/inkop/lagg-till", data={"vara": "Kaffe"})  # Skrevs upp efter att sidan öppnades.
+    page = member.post("/inkop/alla-klara", data={"vara": [*seen, 999], "klar": 1}).text
+    buyers = {i["name"]: i["done_by"] for i in lager.shopping()}
+    assert buyers == {"nötfärs": "Anna", "gul lök": "Bo", "salt": None, "Kaffe": None}
+    lok = find(lager, "gul lök")["id"]
+    assert "Allt är avbockat." in page and page.count(f'name="vara" value="{lok}"') == 1
+    assert f'name="vara" value="{find(lager, "nötfärs")["id"]}"' not in page  # Ångra rör inte det som var köpt innan.
+    member.post("/inkop/alla-klara", data={"vara": [lok], "klar": 0})
+    assert find(lager, "nötfärs")["done"] and not find(lager, "gul lök")["done"]
+
+
+def test_the_page_has_the_lines_to_copy(client, lager):
+    client.post("/inkop/lagg-till", data={"vara": 'Kaffe "mörk" <1 kg>'})
+    page = client.get("/inkop").text
+    assert 'data-rad="Kaffe &#34;mörk&#34; &lt;1 kg&gt;"' in page and "Kopiera listan" in page and "Allt inköpt" in page
+    tick(client, lager, 'Kaffe "mörk" <1 kg>')
+    assert "Allt inköpt" not in client.get("/inkop").text

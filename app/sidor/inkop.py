@@ -93,12 +93,26 @@ def routes(app, t, page):
         lager.remove_shopping(item_id)
         return go("/inkop")
 
+    def check(item, done, name):
+        """Bockar av varan, eller ångrar det. Basvaror följer med till skafferiet. Returnerar om bocken ändrades."""
+        changed = lager.check_shopping(item["id"], done, name)
+        if changed and item.get("staple"):
+            product = next(iter(item["products"]), {})
+            pantry.bought(item["name"], (product.get("size") or 0) * product.get("count", 0), item["unit"], undo=not done)
+        return changed
+
+    @app.post("/inkop/alla-klara")
+    def check_all(request: Request, vara: list[int] = Form([]), klar: int = Form(0)):
+        """Gäller bara varorna som syntes på sidan, inte det som någon annan just har lagt till."""
+        changed = [i["id"] for i in lager.shopping() if i["id"] in vara and not i.get("pantry")
+                   and check(i, bool(klar), request.state.user["namn"])]
+        if not klar:
+            return go("/inkop")
+        return list_page(request, notice=_("Allt är avbockat."), undo=changed)
+
     @app.post("/inkop/{item_id}/klar")
     def check_item(request: Request, item_id: int, klar: int = Form(0), fran: str = Form("")):
-        item = get_item(item_id)
-        if lager.check_shopping(item_id, bool(klar), request.state.user["namn"]) and item.get("staple"):
-            product = next(iter(item["products"]), {})
-            pantry.bought(item["name"], (product.get("size") or 0) * product.get("count", 0), item["unit"], undo=not klar)
+        check(get_item(item_id), bool(klar), request.state.user["namn"])
         return go("/bestall" if fran == "bestall" else "/inkop")
 
     @app.post("/inkop/{item_id}/hemma")

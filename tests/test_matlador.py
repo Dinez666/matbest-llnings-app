@@ -4,7 +4,7 @@ from datetime import date, datetime, timedelta
 
 import pytest
 
-from app import hallbarhet
+from app import allergier, hallbarhet
 from app.homeassistant import HomeAssistantFel
 from app.matlador import use_by
 from app.skafferi import Skafferi
@@ -93,9 +93,30 @@ def test_old_boxes_are_shown_and_notified_once(client, home, app, lager):
 
 @pytest.mark.parametrize("name, days", [
     ("kycklingfilé", 2), ("kycklingkorv", 7), ("köttfärs", 2), ("köttfärssås", 3), ("färska räkor", 1), ("rostbiff", 3),
-    ("gräddfil", 10), ("mjölk", 7), ("ost", 30), ("ägg", 28), ("äggplanta", 7), ("gul lök", 21), ("gräslök", 5), ("okänt", 7)])
+    ("gräddfil", 10), ("mjölk", 7), ("ost", 30), ("ägg", 28), ("äggplanta", 7), ("gul lök", 21), ("gräslök", 5), ("okänt", 3),
+    ("strömming", 1), ("ostron", 1), ("ostronskivling", 7), ("getost", 30), ("hamburgare", 2), ("hamburgerbröd", 5), ("lever", 2),
+    ("leverpastej", 7), ("salsiccia", 2), ("ankbröst", 2), ("oxfilé", 3), ("sojasås", 60), ("soja", 60), ("sojamjölk", 7),
+    ("inlagd sill", 30)])
 def test_how_long_food_keeps(name, days):
     assert hallbarhet.last_day(name, "kyl", TODAY) == str(TODAY + timedelta(days=days))
+
+
+def test_raw_fish_and_shellfish_never_keep_longer_than_a_day():
+    sea = [allergier.PATTERNS[key] for key in ("fisk", "kraftdjur", "blotdjur")]
+    raw = [word for word in allergier.RAW if any(pattern.search(word) for pattern in sea) and word != "ansjoser"]
+    tomorrow = str(TODAY + timedelta(days=1))
+    assert len(raw) > 60 and not [word for word in raw if hallbarhet.last_day(word, "kyl", TODAY) > tomorrow]
+
+
+def test_what_is_left_counts_as_opened(client, app, lager, fake_ai, pantry, monkeypatch):
+    monkeypatch.setitem(PRODUCTS, "vispgrädde", [product("4", "Vispgrädde", 20, 5, "dl")])
+    prepare(client)
+    week(client, app, fake_ai, ingredient("vispgrädde", 200, "ml"))
+    client.post(f"/inkop/{item(lager, 'vispgrädde')['id']}/klar", data={"klar": "1"})
+    key, = pantry.rests()
+    put(client, "vispgrädde", "300", "ml", rest=key)
+    left, = pantry.all()
+    assert (left["bast_fore"], left["oppnad"]) == (str(TODAY + timedelta(days=6)), str(TODAY))
 
 
 def test_dates_follow_what_happens_to_the_food(client, pantry):

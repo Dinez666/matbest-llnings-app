@@ -64,10 +64,10 @@ def routes(app, t, page):
         check(plats, enhet)
         if not name or (kod and not re.fullmatch(r"\d{8,14}", kod)):
             raise HTTPException(422)
-        guessed = not best_before and plats != "skafferi"
-        if guessed:
-            best_before = hallbarhet.last_day(name, plats, today())
-        pantry.put(name, measured, enhet, plats, best_before, guessed)
+        guessed, leftover = not best_before and plats != "skafferi", bool(rest) and plats == "kyl"
+        if guessed:  # Det som blev över kommer från en öppnad förpackning.
+            best_before = hallbarhet.last_day(name, "oppnad" if leftover else plats, today())
+        pantry.put(name, measured, enhet, plats, best_before, guessed, today().isoformat() if leftover else None)
         if kod:
             t.labels.remember(kod, name, measured, enhet, plats)
         if rest:

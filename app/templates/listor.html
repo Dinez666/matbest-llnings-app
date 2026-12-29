@@ -1,0 +1,23 @@
+{% extends "bas.html" %}
+{% block title %}{{ _("Sparade listor") }}{% endblock %}
+{% macro formular(key="", l={}) %}
+<form method="post" action="/listor" class="falt">{% if key %}<input type="hidden" name="lista" value="{{ key }}">{% endif %}
+  <label>{{ _("Listans namn") }} <input type="text" name="namn" value="{{ l.namn or "" }}" required maxlength="40" placeholder="{{ _("Frukost") }}" autocomplete="off"></label>
+  <label>{{ _("Varor, en per rad") }} <textarea name="varor" rows="6" required>{{ l.varor | join("\n") if l else "" }}</textarea></label>
+  <button type="submit"{% if key %} class="svag"{% endif %}>{{ _("Spara") }}</button>
+</form>
+{% endmacro %}
+{% block content %}
+<h1>{{ _("Sparade listor") }}</h1>
+<p>{{ _("Sådant ni ofta köper tillsammans, till exempel till frukosten eller städningen. En lista läggs till på inköpslistan med ett tryck.") }}</p>
+{% for key, l in lists %}
+<section>
+  <h2>{{ l.namn }}</h2>
+  <p class="hjalp">{{ l.varor | join(", ") }}</p>
+  <form method="post" action="/listor/{{ key }}/handla" class="skicka"><button aria-label="{{ _("Lägg {name} på inköpslistan", name=l.namn) }}">{{ ikon("add") }}{{ _("Lägg på inköpslistan") }}</button></form>
+  <details class="inre"><summary>{{ _("Ändra") }}</summary>{{ formular(key, l) }}
+  <form method="post" action="/listor/{{ key }}/ta-bort" class="skicka"><button class="svag" aria-label="{{ _("Ta bort {name}", name=l.namn) }}">{{ ikon("delete") }}{{ _("Ta bort listan") }}</button></form></details>
+</section>
+{% endfor %}
+<details class="ny"{% if not lists %} open{% endif %}><summary>{{ _("Ny lista") }}</summary>{{ formular() }}</details>
+{% endblock %}

@@ -3,7 +3,7 @@
 [Till README](../README.md)
 
 [Allergier](#allergier) · [Veckan och inköpslistan](#veckan-och-inköpslistan) ·
-[Skafferiet](#skafferiet) · [Butik och priser](#butik-och-priser) · [Språk](#språk) · [AI och recept](#ai-och-recept)
+[Skafferiet](#skafferiet) · [Matkostnad](#matkostnad) · [Butik och priser](#butik-och-priser) · [Språk](#språk) · [AI och recept](#ai-och-recept)
 
 ## Allergier
 
@@ -36,10 +36,29 @@ aldrig ett klartecken. **Inget av detta ersätter etiketten. Läs den alltid.**
 
 ## Skafferiet
 
-- Skafferiet ligger under Mer. Basvaror hamnar där när ni bockar av dem, och
-  mängden räknas ner när nästa vecka godkänns.
+- Skafferiet ligger under Mer och har tre platser: skafferi, kyl och frys. Basvaror
+  hamnar där när ni bockar av dem på inköpslistan.
+- **Lagat** i laga-läget drar av det rätten använde direkt. Rätter som ingen har
+  markerat dras av när nästa vecka godkänns. Lagat går att ångra.
+- **Ät upp först** visar det som går ut inom en vecka. AI:n får det i första hand när
+  ni planerar. Varor vars datum har gått ut räknas inte med.
+- **Alltid hemma** är en lägsta mängd. Har ni mindre än så hamnar varan på
+  inköpslistan, även om inget recept behöver den.
+- Är förpackningen större än receptet kräver frågar appen om ni vill spara resten.
+- **Streckkoder** läses i mobilen, och bilden skickas inte vidare. Foto fungerar
+  alltid, men direkt med kameran kräver webbläsaren
+  [https](drift.md). Appen söker först i det ni har skrivit in tidigare och bland
+  butikens varor, och sedan i Open Food Facts. Dit skickas bara siffrorna.
 - Ni kan fylla i mängden själva. Räcker den inte köps bara det som saknas.
 - Tryck på Slut om något har tagit slut.
+
+## Matkostnad
+
+- Under Mer, Matkostnad, summeras det ni bockar av på inköpslistan, månad för månad.
+  Priserna är ungefärliga. Varor som ni själva har skrivit upp saknar pris, men köp går
+  att lägga in för hand.
+- Priset per rätt är rättens del av förpackningarna som köps. Det ni redan har hemma
+  räknas inte med.
 
 ## Butik och priser
 
@@ -89,7 +108,8 @@ på vintern och 02 på sommaren.
 </p>
 
 - Det här skickas till AI:n: antal personer, allergier, köksutrustning, önskemål,
-  favoriträtter, rätter ni inte gillade, basvaror hemma och butikens priser. Namn,
+  favoriträtter, rätter ni inte gillade, det ni har hemma med mängd och bäst före-datum,
+  och butikens priser. Väljer ni ett recept från Mealie skickas också det. Namn,
   lösenord och nycklar skickas inte med i frågan.
 - AI-nyckeln går bara till den egna leverantören, för att öppna anslutningen. En
   lokal AI via Ollama behöver ingen nyckel.

@@ -1,0 +1,12 @@
+{% extends "bas.html" %}
+{% block title %}{{ _("Recept från Mealie") }}{% endblock %}
+{% block content %}
+<h1>{{ _("Recept från Mealie") }}</h1>
+{% if error %}<p class="fel" role="alert">{{ error }}</p>{% endif %}
+{% if not ready %}<p>{{ _("Mealie är inte kopplat än.") }} <a href="/kopplingar">{{ _("Kopplingar") }}</a></p>{% else %}
+<p>{{ _("Skriv in era egna recept i Mealie och välj dem här, så hamnar ingredienserna på inköpslistan.") }}</p>
+<form action="/recept/mealie" class="rad"><input type="hidden" name="till" value="{{ till }}"><label>{{ _("Sök recept") }} <input type="search" name="q" value="{{ q }}" maxlength="80"></label><button class="svag">{{ _("Sök") }}</button></form>
+{% if found %}<ul class="varor kort efter">{% for r in found %}<li><a class="ratt" href="/recept/mealie/{{ r.slug | urlencode }}{% if till %}?till={{ till | urlencode }}{% endif %}">{{ r.titel }}</a></li>{% endfor %}</ul>
+{% if found | length == 50 %}<p class="hjalp">{{ _("Bara de 50 första visas. Sök för att hitta fler.") }}</p>{% endif %}
+{% elif not error %}<p class="efter">{{ _("Inga recept hittades.") }}</p>{% endif %}{% endif %}
+{% endblock %}

@@ -10,7 +10,7 @@ from app import installningar, lander, nycklar, planering, primat, skafferi, spr
 from app.ai import PROVIDERS
 from app.konton import NOT_FIRST, ROLES
 from app.sidor import gemensamt
-from tests.conftest import wait
+from tests.conftest import START, wait
 
 APP = Path(sprak.__file__).parent
 MONTHS = ("jan", "feb", "mars", "apr", "maj", "juni", "juli", "aug", "sep", "okt", "nov", "dec")
@@ -30,7 +30,8 @@ def used_texts():
                     *installningar.ALLERGENS.values(), *installningar.MEALS.values(), *planering.DAYS, *planering.UNITS,
                     "kg", "l", *ROLES.values(), NOT_FIRST, *(p["name"] for p in PROVIDERS.values()), *primat.MESSAGES.values(),
                     *(f["about"] for f in nycklar.FIELDS.values()), *(title for _name, _path, title in gemensamt.SETUP),
-                    *(land.name for land in lander.LANDER.values()), *skafferi.COMMON, *MONTHS, "Övrigt",
+                    *(land.name for land in lander.LANDER.values()), *skafferi.COMMON, *skafferi.PLACES.values(),
+                    *MONTHS, "Övrigt",
                     "Antal vuxna", "Antal barn", "Antal dagar",
                     "Mån", "Tis", "Ons", "Tors", "Fre", "Lör", "Sön"}
 
@@ -74,7 +75,8 @@ def test_every_page_works_in_every_language(client, app, code):
     assert plan(client, app) == ""
     client.post("/veckoplan/godkann")
     wait(app)
-    for path in ("/", "/ratt/1-middag", "/inkop", "/bestall", "/erbjudanden", "/recept", "/skafferi", "/mer", "/butik",
+    for path in ("/", "/ratt/1-middag", "/inkop", "/bestall", "/erbjudanden", "/recept", "/skafferi", "/skafferi/ny",
+                 "/skafferi/skanna", "/listor", "/kostnad", "/recept/mealie", f"/maltid/{START}/middag/laga", "/mer", "/butik",
                  "/butik?land=dk", "/butik?q=uppsala", "/installningar", "/ai", "/nycklar",
                 "/kopplingar", "/anvandare", "/losenord"):
         assert client.get(path).status_code == 200, path

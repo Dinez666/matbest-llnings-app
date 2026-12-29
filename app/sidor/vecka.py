@@ -4,7 +4,7 @@ from datetime import date, datetime, timedelta
 
 from fastapi import Form, HTTPException, Request
 
-from .. import planering
+from .. import inkop, planering
 from ..installningar import MEALS
 from ..kalender import plan_dates, plan_entries, with_boxes
 from ..planering import MAX_BOXES, MAX_DAYS
@@ -45,6 +45,21 @@ def routes(app, t, page):
             raise HTTPException(404)
         return plan, dish
 
+    def get_entry(day, meal):
+        """En godkänd måltid."""
+        entry = next((e for e in t.calendar.entries() if (e["datum"], e["maltid"]) == (day.isoformat(), meal)), None)
+        if not entry:
+            raise HTTPException(404)
+        return entry
+
+    def cook_path(entry):
+        return f"/maltid/{entry['datum']}/{entry['maltid']}/laga"
+
+    def costs(plan):
+        """Ungefär vad rätterna kostar, om inköpslistan hör till planen."""
+        same = plan and lager.value("inkopsinfo", {}).get("plan") == plan["id"]
+        return inkop.dish_costs(plan["ratter"], lager.shopping()) if same else {}
+
     @app.get("/")
     def show_week(request: Request):
         settings, plan = t.family(), week.plan()
@@ -64,6 +79,7 @@ def routes(app, t, page):
                     sources=lager.value("receptkallor", ["ai"]), SITES=SITES if t.country() == "se" else {},
                     dates=bookable(today), planned=planned,
                     picked=free[:settings["days"]] if settings else [], day_label=planering.day_label, MAX_DAYS=MAX_DAYS,
+                    costs=costs(plan), is_cooked=t.pantry.is_cooked, soon=t.pantry.soon(),
                     boxes=lager.value("matlador", 0), box_meal=planering.box_meal(settings), MAX_BOXES=MAX_BOXES)
 
     @app.post("/veckoplan", dependencies=ADMIN)
@@ -121,7 +137,10 @@ def routes(app, t, page):
         plan, dish = get_dish(slot)
         settings, favorites = t.family(), lager.favorites()
         planned = {d["titel"] for d in plan["ratter"]}
+        entry = next(e for e in plan_entries(plan) if e["ratt"] is dish)
         return page(request, "ratt.html", dish=dish, label=" · ".join(planering.slot_label(plan, slot)), slot=slot,
+                    cost=costs(plan).get(slot), cook_path=cook_path(entry) if plan["godkand"] else None,
+                    mealie=f"/recept/mealie?till={entry['datum']}/{entry['maltid']}" if t.mealie.ready else None,
                     MAX_BOXES=MAX_BOXES, favorite=dish["titel"] in {f["titel"] for f in favorites},
                     others=[f for f in favorites if f["titel"] not in planned and not planering.rule_breaks(f, settings)],
                     breaks=planering.rule_breaks(dish, settings))
@@ -129,12 +148,29 @@ def routes(app, t, page):
     @app.get("/maltid/{day}/{meal}")
     def show_planned_dish(request: Request, day: date, meal: str):
         """En godkänd rätt från en annan plan än den som visas under Veckan."""
-        entry = next((e for e in t.calendar.entries() if (e["datum"], e["maltid"]) == (day.isoformat(), meal)), None)
-        if not entry:
-            raise HTTPException(404)
-        settings = t.family()
+        entry, settings = get_entry(day, meal), t.family()
         return page(request, "ratt.html", dish=entry["ratt"], label=f"{planering.day_label(day)} · {_(MEALS[meal])}", slot=None,
+                    cook_path=cook_path(entry),
                     breaks=planering.rule_breaks(entry["ratt"], settings) if settings else [])
+
+    @app.get("/maltid/{day}/{meal}/laga")
+    def cook_dish(request: Request, day: date, meal: str):
+        entry = get_entry(day, meal)
+        plan = week.plan()
+        in_plan = plan and entry.get("plan") == plan["id"] and entry["ratt"] in plan["ratter"]
+        return page(request, "laga.html", dish=entry["ratt"], entry=entry, cooked=t.pantry.is_cooked(entry),
+                    back=f"/ratt/{entry['ratt']['plats']}" if in_plan else f"/maltid/{day}/{meal}")
+
+    @app.post("/maltid/{day}/{meal}/lagat")
+    def dish_is_cooked(day: date, meal: str, klar: int = Form(1)):
+        entry = get_entry(day, meal)
+        if job.running:  # Inköpslistan räknas just nu på det som finns hemma.
+            raise HTTPException(422)
+        if klar:
+            t.pantry.cook(entry)
+            return go("/")
+        t.pantry.uncook(entry)
+        return go(cook_path(entry))
 
     @app.post("/ratt/{slot}/byt", dependencies=ADMIN)
     def change_dish(slot: str, favorit: int = Form(0)):

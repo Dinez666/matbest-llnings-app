@@ -6,9 +6,10 @@ from fastapi.responses import JSONResponse
 from .. import inkop, installningar
 from ..homeassistant import HomeAssistantFel
 from ..prisdata import Varusok
-from ..skafferi import compare, identify
+from ..skafferi import compare, identify, today
 from ..sprak import _
 from .gemensamt import amount, go
+from .listor import saved_lists
 
 
 def routes(app, t, page):
@@ -35,7 +36,8 @@ def routes(app, t, page):
         version = inkop.version(items)
         return page(request, template, version=version, info=lager.value("inkopsinfo", {}),
                     allergies=bool(settings["allergens"] or settings["other_allergies"]),
-                    home_assistant=t.homeassistant.ready, **view(t.labels.mark(items, settings)), **context)
+                    home_assistant=t.homeassistant.ready, lists=saved_lists(lager),
+                    **view(t.labels.mark(items, settings)), **context)
 
     def list_page(request, **context):
         plan = t.week.plan()
@@ -96,10 +98,20 @@ def routes(app, t, page):
     def check(item, done, name):
         """Bockar av varan, eller ångrar det. Basvaror följer med till skafferiet. Returnerar om bocken ändrades."""
         changed = lager.check_shopping(item["id"], done, name)
-        if changed and item.get("staple"):
-            product = next(iter(item["products"]), {})
+        if not changed:
+            return False
+        product = next(iter(item.get("products") or []), {})
+        if done and product.get("price"):
+            bought = lager.add_purchase(today().isoformat(), product["name"], product["price"],
+                                        lager.value("inkopsinfo", {}).get("butik") or "")
+            lager.update_shopping(item["id"], {"purchase": bought})
+        elif item.get("purchase"):
+            lager.remove_purchase(item["purchase"])
+        if item.get("staple"):
             pantry.bought(item["name"], (product.get("size") or 0) * product.get("count", 0), item["unit"], undo=not done)
-        return changed
+        elif not item["manual"]:
+            pantry.note_rest(item, done)
+        return True
 
     @app.post("/inkop/alla-klara")
     def check_all(request: Request, vara: list[int] = Form([]), klar: int = Form(0)):
@@ -136,6 +148,9 @@ def routes(app, t, page):
             compare(item, 0)
         if not item["home"]:
             item["staple"] = True
+            # Det som alltid ska finnas hemma köps utöver veckans behov.
+            if item.get("always") and item["need"] != item["always"]:
+                item["missing"] += item["always"]
             search = Varusok(lager, t.source(store_key), store_key)
             inkop.find_products(item, t.family(), search, lager.value("varuval", {}).get(store_key, {}))
             search.save()

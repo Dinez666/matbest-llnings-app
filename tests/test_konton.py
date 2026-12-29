@@ -21,7 +21,11 @@ MEMBER = {("GET", "/"), ("GET", "/mer"), ("GET", "/losenord"), ("POST", "/loseno
           ("POST", "/inkop/{item_id}/hemma"), ("POST", "/inkop/{item_id}/extra"), ("GET", "/skafferi"),
           ("POST", "/skafferi"), ("POST", "/skafferi/slut"),
           ("POST", "/skafferi/mangd"), ("POST", "/inkop/homeassistant"),
-          ("POST", "/inkop/alla-klara")}
+          ("POST", "/inkop/alla-klara"), ("GET", "/skafferi/ny"), ("POST", "/skafferi/ny"), ("GET", "/skafferi/skanna"),
+          ("POST", "/skafferi/rest"), ("POST", "/skafferi/alltid"), ("GET", "/maltid/{day}/{meal}/laga"),
+          ("POST", "/maltid/{day}/{meal}/lagat"), ("GET", "/recept/{favorite_id}/laga"), ("GET", "/listor"),
+          ("POST", "/listor"), ("POST", "/listor/{list_id}/handla"), ("POST", "/listor/{list_id}/ta-bort"),
+          ("GET", "/kostnad"), ("POST", "/kostnad"), ("POST", "/kostnad/{purchase_id}/ta-bort")}
 
 
 def routes(app):

@@ -1,12 +1,16 @@
 """Veckans plan, från förslag till inköpslista. Det som tar tid körs i bakgrunden, se jobb.py."""
 
 import uuid
+from datetime import date
 
-from . import hamtade, inkop, planering
+from . import hamtade, inkop, installningar, planering
+from .installningar import MEALS
+from .kalender import plan_dates, plan_entries
 from .mealie import MealieFel
 from .prisdata import Varusok, current
 from .priskalla import PrisFel
 from .recept import SITES
+from .skafferi import identify, today
 from .sprak import _
 
 HISTORY = 40  # Så många rätter bakåt undviks när nya föreslås.
@@ -50,20 +54,25 @@ class Veckan:
     def disliked(self):
         return [v["titel"] for v in self.lager.verdicts() if not v["gott"]]
 
+    def eaten(self):
+        """Måltider vars tid har varit, eller som någon har markerat som lagade."""
+        past = self.t.calendar.eaten()
+        return [e for e in self.t.calendar.entries() if e in past or self.t.pantry.is_cooked(e)]
+
     def unrated(self):
         """Måltider som har varit och inte har fått något omdöme, med den senaste först."""
         rated, found = {v["titel"] for v in self.lager.verdicts()}, {}
-        for entry in reversed(self.t.calendar.eaten()):
+        for entry in reversed(self.eaten()):
             if entry["ratt"]["titel"] not in rated:
                 found.setdefault(entry["ratt"]["titel"], entry)
         return list(found.values())
 
     # Förslag
 
-    def _suggest(self, settings, store, slots, rows, avoid, favorites, wish, sources):
+    def _suggest(self, settings, store, start, slots, rows, avoid, favorites, wish, sources):
         """Rätter från de valda källorna. Med både AI och sajter får de varannan måltid."""
         t, offers, disliked = self.t, current(rows), self.disliked()
-        settings = {**settings, "hemma": [row["namn"] for row in t.pantry.all() if row["kvar"] != 0]}
+        settings = {**settings, **t.pantry.for_ai(start)}
         # Arla och Köket är svenska, och deras ingredienser går inte att söka efter i en dansk butik.
         chosen = [source for source in sources if source in SITES and settings["land"] == "se"]
         fetched = {}
@@ -92,7 +101,7 @@ class Veckan:
         days, boxed = ([(day - start).days + 1 for day in sorted(chosen)] for chosen in (dates, boxed))
         slots, matlador = planering.slots_for(settings, days, boxed, boxes)
         settings = {**settings, "matlador": matlador}
-        dishes = self._suggest(settings, store, slots, rows, history, favorites, wish, sources)
+        dishes = self._suggest(settings, store, start, slots, rows, history, favorites, wish, sources)
         self.lager.set("plan", {"id": uuid.uuid4().hex, "start": start.isoformat(), "dagar": days,
                                 "kallor": sources, "onskemal": wish, "godkand": False, "ratter": dishes})
         self._remember(history, dishes)
@@ -102,10 +111,64 @@ class Veckan:
         history = self.lager.value("historik", [])
         avoid = list(dict.fromkeys(history + [d["titel"] for d in plan["ratter"]]))
         settings = {**settings, "matlador": {d["plats"]: d.get("matlador", 0) for d in plan["ratter"]}}
-        new = self._suggest(settings, store, slots, rows, avoid, [], plan["onskemal"], plan.get("kallor", ["ai"]))
+        new = self._suggest(settings, store, date.fromisoformat(plan["start"]), slots, rows, avoid, [], plan["onskemal"],
+                            plan.get("kallor", ["ai"]))
         chosen = {dish["plats"]: dish for dish in new}
         self.change(plan["id"], lambda dishes: [chosen.get(d["plats"], d) for d in dishes])
         self._remember(history, new)
+
+    def from_mealie(self, settings, slug, when, meal):
+        """Lägger in ett recept från Mealie på en dag. Måltiden som redan ligger där byts ut."""
+        t = self.t
+        family = settings["adults"] + settings["children"]
+        recipe = t.mealie.fetch(slug)
+        recipe["portioner"] = recipe["portioner"] or family
+        old = next((e["ratt"] for e in plan_entries(self.plan() or {"start": when.isoformat(), "ratter": []})
+                    if (e["datum"], e["maltid"]) == (when.isoformat(), meal)), {})
+        slot, boxes = f"1-{meal}", old.get("matlador", 0)
+        t.job.progress(_("Läser receptet"))
+        dish = hamtade.one(t.ai, {**settings, "matlador": {slot: boxes}}, slot, recipe)
+        self.place(dish, when, meal)
+
+    def place(self, dish, when, meal):
+        """Lägger in en rätt i planen som pågår, eller i en ny om den gamla har varit."""
+        plan = self.plan()
+        if not plan or max(plan_dates(plan)) < today().isoformat():
+            plan = {"id": uuid.uuid4().hex, "start": when.isoformat(), "dagar": [], "kallor": ["ai"], "onskemal": "",
+                    "ratter": []}
+        dates = plan_dates(plan) if plan["ratter"] or plan["dagar"] else set()
+        start = min(date.fromisoformat(plan["start"]), when)
+
+        def number(day):
+            return (date.fromisoformat(day) - start).days + 1
+
+        placed = {(e["datum"], e["maltid"]): e["ratt"] for e in plan_entries(plan)} | {(when.isoformat(), meal): dish}
+        dishes = [{**found, "plats": f"{number(day)}-{name}"} for (day, name), found in
+                  sorted(placed.items(), key=lambda p: (p[0][0], list(MEALS).index(p[0][1])))]
+        self.lager.set("plan", {**plan, "start": start.isoformat(), "ratter": dishes, "godkand": False,
+                                "dagar": sorted(number(day) for day in dates | {when.isoformat()})})
+        self._remember(self.lager.value("historik", []), [dish])
+
+    # Det som alltid ska finnas hemma
+
+    def restock(self):
+        """Lägger till det som har kommit under sin lägsta mängd på inköpslistan, om det inte redan står där."""
+        t, store = self.t, self.t.store()
+        listed = {identify(i["name"])[0] for i in self.lager.shopping() if not i["done"] and not i.get("home")}
+        items = []
+        t.pantry.top_up(items)
+        items = [item for item in items if identify(item["name"])[0] not in listed]
+        if not items or t.job.running:
+            return
+        for item in items:
+            item["products"], item["searched"] = [], False
+        if store:
+            search = Varusok(self.lager, t.source(store["key"]), store["key"])
+            choices = self.lager.value("varuval", {}).get(store["key"], {})
+            for item in items:
+                inkop.find_products(item, t.family() or installningar.DEFAULTS, search, choices)
+            search.save()
+        self.lager.add_items(items)
 
     # Godkänd eller ångrad
 
@@ -113,15 +176,18 @@ class Veckan:
         """Gör inköpslistan och skickar veckan vidare till kalendern och Mealie."""
         t, lager = self.t, self.lager
         search, choices = Varusok(lager, t.source(store["key"]), store["key"]), lager.value("varuval", {}).get(store["key"], {})
-        items = inkop.combine(plan["ratter"])
+        cooked = {e["ratt"]["plats"] for e in plan_entries(plan) if t.pantry.is_cooked(e)}
+        items = inkop.combine(dish for dish in plan["ratter"] if dish["plats"] not in cooked)  # Det lagade är redan köpt.
         t.pantry.mark(items, plan["id"])
+        t.pantry.top_up(items)
         # Kan flera varor sökas i samma anrop tas basvarorna med, ifall de visar sig vara slut.
         search.prepare(inkop.shop_name(item["name"]) for item in items if not item["pantry"] or search.rules.together > 1)
         try:
             items = inkop.build_list(items, settings, search, choices, t.job.progress)
             if lager.value("inkopsinfo", {}).get("plan") == plan["id"]:
-                inkop.keep_bought(items, lager.shopping(),
-                                  lambda item: inkop.find_products(item, settings, search, choices))
+                t.pantry.spare(inkop.keep_bought(items, lager.shopping(),
+                                                 lambda item: inkop.find_products(item, settings, search, choices),
+                                                 [dish for dish in plan["ratter"] if dish["plats"] in cooked]))
         finally:
             search.save()
         lager.replace_shopping(items)
@@ -151,6 +217,7 @@ class Veckan:
             t.pantry.release(plan["id"])
             self.lager.replace_shopping([])
             self.lager.set("inkopsinfo", {})
+            self.restock()
         dates = t.calendar.withdraw(plan)
         if dates and t.mealie.ready:
             t.job.start(_("Tar bort veckan ur Mealie"), t.mealie.withdraw, dates)

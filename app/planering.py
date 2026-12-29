@@ -188,6 +188,11 @@ def family_notes(settings, slots):
     if boxed:
         notes.append("De här rätterna ska också räcka till matlådor, så välj mat som går bra att värma: "
                      + ", ".join(boxed) + ".")
+    if settings.get("at_upp"):
+        notes.append("Det här finns i kylen eller går snart ut. Använd det i första hand, och senast den dag som anges: "
+                     + ", ".join(settings["at_upp"]) + ". Räcker mängden inte till en rätt får resten köpas.")
+    if settings.get("frys"):
+        notes.append("Det här finns i frysen och får gärna användas: " + ", ".join(settings["frys"]) + ".")
     if settings.get("hemma"):
         notes.append("Basvaror som redan finns hemma och gärna får användas: " + ", ".join(settings["hemma"]) + ".")
     return notes

@@ -8,10 +8,21 @@ from urllib.parse import quote
 
 import httpx
 
+from . import recept
 from .kalender import plan_dates
 from .sprak import _
 
 ENTRY_TYPES = {"frukost": "breakfast", "lunch": "lunch", "middag": "dinner"}
+
+
+def minutes(text):
+    """Tiden i Mealie är fritext, till exempel "1 timme 20 minuter", eller skriven som PT1H20M. 0 om den inte går att läsa."""
+    text = str(text or "").lower()
+    found = recept._minutes(text.upper())
+    if found:
+        return found
+    hours, mins = (re.search(rf"(\d+(?:[.,]\d+)?)\s*(?:{unit})", text) for unit in ("h|tim", "m"))
+    return round((float(hours[1].replace(",", ".")) if hours else 0) * 60 + (float(mins[1].replace(",", ".")) if mins else 0))
 
 
 class MealieFel(Exception):
@@ -30,6 +41,9 @@ def recipe_json(dish):
         "recipeIngredient": [f"{i['mangdtext']} {i['vara']}" for i in dish["ingredienser"]],
         "recipeInstructions": [{"@type": "HowToStep", "text": step} for step in dish["steg"]],
     }
+
+
+MAX_LINES, MAX_STEPS = 35, 30
 
 
 class Mealie:
@@ -93,8 +107,43 @@ class Mealie:
         user = self._call("GET", "/users/self")
         return user.get("fullName") or user.get("username") or _("okänt konto")
 
+    # Recept från Mealie
+
+    def search(self, text):
+        """Recept vars namn eller innehåll passar, högst 50."""
+        found = self._call("GET", "/recipes", params={"search": text, "perPage": 50, "orderBy": "name",
+                                                      "orderDirection": "asc"})
+        return [{"slug": r["slug"], "titel": r["name"]} for r in found.get("items", []) if r.get("slug") and r.get("name")]
+
+    def fetch(self, slug):
+        """Receptet på samma form som recepten från Arla och Köket. portioner är 0 om Mealie inte vet."""
+        found = self._call("GET", f"/recipes/{quote(slug, safe='')}", missing_ok=True)
+        if not found:
+            raise MealieFel(_("Receptet finns inte i Mealie."))
+        lines = [recept._text(i.get("display") or i.get("note") or i.get("originalText"))
+                 for i in found.get("recipeIngredient") or []]
+        steps = [re.sub(r"\*\*|__|^#+ ", "", step) for step in recept._steps(found.get("recipeInstructions"))]  # Markdown.
+        lines = [line for line in lines if line]
+        if not lines or not steps:
+            raise MealieFel(_("Receptet saknar ingredienser eller steg. Fyll i dem i Mealie först."))
+        if len(lines) > MAX_LINES or len(steps) > MAX_STEPS:
+            raise MealieFel(_("Receptet är för långt. Appen klarar högst {lines} ingredienser och {steps} steg.",
+                              lines=MAX_LINES, steps=MAX_STEPS))
+        amount = re.search(r"\d+", str(found.get("recipeYield") or ""))
+        group = self._call("GET", "/users/self").get("groupSlug") or "home"
+        times = [found.get(name) for name in ("totalTime", "prepTime", "performTime")]
+        return {"titel": recept._text(found["name"])[:120], "beskrivning": recept._text(found.get("description"))[:400],
+                "minuter": minutes(times[0]) or minutes(times[1]) + minutes(times[2]),
+                "portioner": round(found.get("recipeServings") or 0) or (int(amount[0]) if amount else 0),
+                "rader": lines, "steg": steps,
+                "kalla": {"sajt": "Mealie", "url": f"{self.url}/g/{quote(group)}/r/{quote(slug)}", "slug": slug}}
+
     def _recipe(self, dish):
-        """Receptets id och adressnamn i Mealie. Samma recept skickas bara en gång."""
+        """Receptets id och adressnamn i Mealie. Samma recept skickas bara en gång, och Mealies egna inte alls."""
+        own = (dish.get("kalla") or {}).get("slug")
+        recipe = self._call("GET", f"/recipes/{quote(own, safe='')}", missing_ok=True) if own else None
+        if recipe:
+            return recipe["id"], recipe.get("slug") or own
         body = json.dumps(recipe_json(dish), ensure_ascii=False)
         key = hashlib.sha256(body.encode()).hexdigest()[:16]
         known = self.lager.value("mealie-recept", {})

@@ -2,6 +2,7 @@
 
 import json
 import sqlite3
+import uuid
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -24,6 +25,8 @@ CREATE TABLE IF NOT EXISTS favoriter (id INTEGER PRIMARY KEY, titel TEXT NOT NUL
 CREATE TABLE IF NOT EXISTS omdomen (
     titel TEXT PRIMARY KEY, gott INTEGER NOT NULL, ratt TEXT NOT NULL, av TEXT NOT NULL, sparad TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS skafferi (nyckel TEXT PRIMARY KEY, namn TEXT NOT NULL, mangd REAL, enhet TEXT);
+CREATE TABLE IF NOT EXISTS kop (
+    id TEXT PRIMARY KEY, datum TEXT NOT NULL, vara TEXT NOT NULL, pris REAL NOT NULL, butik TEXT NOT NULL DEFAULT '');
 """
 
 
@@ -46,6 +49,15 @@ def _number_list_again(db):
     db.execute("ALTER TABLE inkop_ny RENAME TO inkop")
 
 
+def _add_pantry_places(db):
+    """Skafferiet från en äldre version saknar plats och datum."""
+    known = {row["name"] for row in db.execute("PRAGMA table_info(skafferi)")}
+    if "plats" not in known:
+        db.execute("ALTER TABLE skafferi ADD COLUMN plats TEXT NOT NULL DEFAULT 'skafferi'")
+    if "bast_fore" not in known:
+        db.execute("ALTER TABLE skafferi ADD COLUMN bast_fore TEXT")
+
+
 class Lager:
     def __init__(self, path):
         self.path = Path(path)
@@ -54,6 +66,7 @@ class Lager:
             db.execute("PRAGMA journal_mode = DELETE")  # WAL är osäkert i en mapp som delas med datorn.
             db.executescript(SCHEMA)
             _number_list_again(db)
+            _add_pantry_places(db)
         hemligt.protect(self.path, self.path.parent)
 
     @contextmanager
@@ -108,6 +121,11 @@ class Lager:
             db.execute("DELETE FROM inkop WHERE egen = 0")
             db.executemany("INSERT INTO inkop (vara, klar, klar_av) VALUES (?, ?, ?)", rows)
 
+    def add_items(self, items):
+        """Lägger till varor med uppgifter från butiken. De byts ut när nästa vecka godkänns."""
+        with self.db() as db:
+            db.executemany("INSERT INTO inkop (vara) VALUES (?)", [(json.dumps(i, ensure_ascii=False),) for i in items])
+
     def add_shopping(self, name):
         with self.db() as db:
             db.execute("INSERT INTO inkop (vara, egen) VALUES (?, 1)", (json.dumps({"name": name}, ensure_ascii=False),))
@@ -128,6 +146,23 @@ class Lager:
     def remove_shopping(self, item_id):
         with self.db() as db:
             db.execute("DELETE FROM inkop WHERE id = ? AND egen = 1", (item_id,))
+
+    # Det som är köpt
+
+    def purchases(self):
+        """Alla köp med det senaste först."""
+        with self.db() as db:
+            return [dict(row) for row in db.execute("SELECT * FROM kop ORDER BY datum DESC, rowid DESC")]
+
+    def add_purchase(self, when, name, price, store=""):
+        purchase_id = uuid.uuid4().hex
+        with self.db() as db:
+            db.execute("INSERT INTO kop VALUES (?, ?, ?, ?, ?)", (purchase_id, when, name, price, store))
+        return purchase_id
+
+    def remove_purchase(self, purchase_id):
+        with self.db() as db:
+            db.execute("DELETE FROM kop WHERE id = ?", (purchase_id,))
 
     # Favoritrecept
 

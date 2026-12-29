@@ -1,8 +1,10 @@
-"""Basvaror som finns hemma. De köps inte in igen förrän de är förbrukade eller någon säger att de är slut."""
+"""Det som finns hemma i skafferi, kyl och frys. Det köps inte in igen förrän det är slut."""
 
 import re
+from datetime import date, datetime, timedelta
 
 from . import allergier
+from .tid import SWEDEN
 
 # Varor som räknas som samma sak hemma, till exempel spaghetti och penne.
 GROUPS = {
@@ -31,6 +33,12 @@ DESCRIPTIONS = {"torkad", "torkade", "torkat", "malen", "mald", "malet", "hel", 
                 "tørret", "tørrede", "stødt", "groft"}
 COMMON = [*GROUPS, "Ketchup", "Havregryn", "Tomatpuré", "Kokosmjölk", "Paprikapulver", "Oregano", "Timjan", "Curry",
           "Spiskummin", "Kanel"]
+PLACES = {"skafferi": "Skafferi", "kyl": "Kyl", "frys": "Frys"}
+USE_ORDER = ("kyl", "skafferi", "frys")  # Det som är i kylen går åt först.
+SOON = 7  # Så många dagar före sitt datum ska en vara ätas upp först.
+REST_SHARE = 0.25  # Så stor del av en förpackning ska bli över för att appen ska fråga om den.
+REST_DAYS = 14
+FROZEN = re.compile(r"fryst|frysta|frost|frosne|frossen")
 ENOUGH = 0.9  # Så stor del av behovet räcker, eftersom mängderna är ungefärliga.
 
 
@@ -57,21 +65,65 @@ def compare(item, left):
     item["missing"] = item["need"] - item["have"] if not item["home"] else 0
 
 
+def today():
+    return datetime.now(SWEDEN).date()
+
+
+def _row_key(key, place):
+    """Samma vara kan finnas både i kylen och i frysen."""
+    return key if place == "skafferi" else f"{key}|{place}"
+
+
+def base_key(row_key):
+    return row_key.split("|")[0]
+
+
+def outdated(row):
+    """Det som ligger i kylen med passerat datum räknas inte som mat att laga av."""
+    return row["plats"] == "kyl" and bool(row["bast_fore"]) and row["bast_fore"] < today().isoformat()
+
+
+def meal_key(entry):
+    return f"{entry['datum']}/{entry['maltid']}"
+
+
 class Skafferi:
     """En vara utan mängd finns hemma tills någon säger att den är slut.
 
-    Det som veckan behöver dras av först när nästa vecka godkänns, så att samma vecka kan godkännas om.
+    Det som veckan behöver dras av när en rätt är lagad, och resten när nästa vecka godkänns. På så sätt kan samma vecka
+    godkännas om.
     """
 
     def __init__(self, lager):
         self.lager = lager
 
+    @staticmethod
+    def _rows(db, key=None):
+        """Raderna i den ordning de används: kylen före frysen, och det äldsta datumet först."""
+        rows = [dict(r) for r in db.execute("SELECT * FROM skafferi")]
+        return sorted((r for r in rows if key is None or base_key(r["nyckel"]) == key),
+                      key=lambda r: (USE_ORDER.index(r["plats"]), r["bast_fore"] or "9999"))
+
     def all(self):
+        """Allt som finns hemma. behov är det som veckan ska använda av varan, och kvar är det som blir över."""
         with self.lager.db() as db:
-            rows = db.execute("SELECT * FROM skafferi ORDER BY svensk(namn)").fetchall()
-        used, units = (self.lager.value("uttag", {}).get(name, {}) for name in ("behov", "enheter"))
-        return [{**dict(r), "behov": used.get(r["nyckel"], 0), "enhet": r["enhet"] or units.get(r["nyckel"]),
-                 "kvar": None if r["mangd"] is None else max(0, r["mangd"] - used.get(r["nyckel"], 0))} for r in rows]
+            names = [r["nyckel"] for r in db.execute("SELECT nyckel FROM skafferi ORDER BY svensk(namn)")]
+            rows = self._rows(db)
+        used, units = (dict(self.lager.value("uttag", {}).get(name, {})) for name in ("behov", "enheter"))
+        minimum, usable = self.minimum(), {}
+        for row in rows:
+            usable.setdefault(base_key(row["nyckel"]), []).append(row)
+        for key, same in usable.items():
+            need = used.get(key, 0)
+            for number, row in enumerate(same, 1):
+                have = row["mangd"]
+                # Den sista raden får stå för det som saknas.
+                row["behov"] = need if have is None or number == len(same) else 0 if outdated(row) else min(need, have)
+                need -= row["behov"]
+                row["enhet"] = row["enhet"] or units.get(key)
+                row["kvar"] = None if have is None else max(0, have - row["behov"])
+                row["minst"] = minimum.get(key)
+        return sorted(rows, key=lambda r: names.index(r["nyckel"]))
 
     def set_amount(self, name, amount, unit):
         """Det någon har mätt eller uppskattat hemma ersätter appens egen räkning. Noll betyder slut."""
@@ -79,17 +131,71 @@ class Skafferi:
         if amount <= 0:
             return self.remove(key)
         with self.lager.db() as db:
-            db.execute("INSERT OR REPLACE INTO skafferi VALUES (?, ?, ?, ?)", (key, label, amount, unit))
+            first, *others = self._rows(db, key) or [None]
+            if not first:
+                db.execute("INSERT INTO skafferi (nyckel, namn, mangd, enhet) VALUES (?, ?, ?, ?)", (key, label, amount, unit))
+                return
+            db.execute("UPDATE skafferi SET mangd = ?, enhet = ? WHERE nyckel = ?", (amount, unit, first["nyckel"]))
+            db.executemany("DELETE FROM skafferi WHERE nyckel = ?", [(row["nyckel"],) for row in others])
 
     def set_home(self, name):
         key, label = identify(name)
         with self.lager.db() as db:
-            db.execute("INSERT INTO skafferi VALUES (?, ?, NULL, NULL) ON CONFLICT (nyckel) "
-                       "DO UPDATE SET mangd = NULL, enhet = NULL", (key, label))
+            if self._rows(db, key):
+                db.execute("UPDATE skafferi SET mangd = NULL, enhet = NULL WHERE nyckel = ?", (self._rows(db, key)[0]["nyckel"],))
+            else:
+                db.execute("INSERT INTO skafferi (nyckel, namn) VALUES (?, ?)", (key, label))
+
+    def put(self, name, amount, unit, place="skafferi", best_before=None):
+        """Lägger till en vara på en plats. Finns den redan där läggs mängden till och det tidigaste datumet gäller."""
+        key, label = identify(name)
+        row_key = _row_key(key, place)
+        with self.lager.db() as db:
+            old = db.execute("SELECT * FROM skafferi WHERE nyckel = ?", (row_key,)).fetchone()
+            if old:
+                if amount and old["mangd"] and old["enhet"] == unit:
+                    amount += old["mangd"]
+                best_before = min(filter(None, (old["bast_fore"], best_before)), default=None)
+            db.execute("INSERT OR REPLACE INTO skafferi (nyckel, namn, mangd, enhet, plats, bast_fore) VALUES (?, ?, ?, ?, ?, ?)",
+                       (row_key, label, amount or None, unit if amount else None, place, best_before))
+
+    def edit(self, row_key, amount, unit, place, best_before):
+        """Ändrar en rad. Flyttas den till en plats där varan redan finns slås de ihop."""
+        with self.lager.db() as db:
+            row = db.execute("SELECT * FROM skafferi WHERE nyckel = ?", (row_key,)).fetchone()
+            if not row:
+                return
+            moved = _row_key(base_key(row_key), place)
+            if moved == row_key or not db.execute("SELECT 1 FROM skafferi WHERE nyckel = ?", (moved,)).fetchone():
+                db.execute("UPDATE skafferi SET nyckel = ?, mangd = ?, enhet = ?, plats = ?, bast_fore = ? WHERE nyckel = ?",
+                           (moved, amount, unit if amount else None, place, best_before, row_key))
+                return
+            db.execute("DELETE FROM skafferi WHERE nyckel = ?", (row_key,))
+        self.put(row["namn"], amount, unit, place, best_before)
 
     def remove(self, key):
+        """Varan är slut överallt."""
         with self.lager.db() as db:
-            db.execute("DELETE FROM skafferi WHERE nyckel = ?", (key,))
+            db.executemany("DELETE FROM skafferi WHERE nyckel = ?", [(row["nyckel"],) for row in self._rows(db, key)])
+
+    def remove_row(self, row_key):
+        """Varan är slut på en av platserna."""
+        with self.lager.db() as db:
+            db.execute("DELETE FROM skafferi WHERE nyckel = ?", (row_key,))
+
+    @staticmethod
+    def _take(db, rows, amount):
+        """Drar av mängden, från en rad i taget. Returnerar det som togs, så att det går att lägga tillbaka."""
+        taken = []
+        for row in rows:
+            if row["mangd"] is None or amount <= 0:
+                continue
+            part = min(amount, row["mangd"])
+            amount -= part
+            taken.append({**row, "mangd": part})
+            db.execute("UPDATE skafferi SET mangd = mangd - ? WHERE nyckel = ?", (part, row["nyckel"]))
+        db.execute("DELETE FROM skafferi WHERE mangd <= 0")
+        return taken
 
     def bought(self, name, amount, unit, undo=False):
         """Lägger till det som köpts, eller tar bort det igen om någon bockade i fel."""
@@ -97,22 +203,25 @@ class Skafferi:
         if not amount:
             return self.remove(key) if undo else self.set_home(name)
         with self.lager.db() as db:
+            rows = self._rows(db, key)
             if undo:
-                db.execute("UPDATE skafferi SET mangd = mangd - ? WHERE nyckel = ? AND enhet = ?", (amount, key, unit))
+                self._take(db, [row for row in rows if row["enhet"] == unit], amount)
+            elif not rows:
+                db.execute("INSERT INTO skafferi (nyckel, namn, mangd, enhet) VALUES (?, ?, ?, ?)", (key, label, amount, unit))
             else:
-                db.execute("INSERT INTO skafferi VALUES (?, ?, ?, ?) ON CONFLICT (nyckel) DO UPDATE SET mangd = "
-                           "CASE WHEN enhet = excluded.enhet THEN mangd + excluded.mangd ELSE mangd END",
-                           (key, label, amount, unit))
-            db.execute("DELETE FROM skafferi WHERE mangd <= 0")
+                same = next((row for row in rows if row["enhet"] == unit), None)
+                if same:
+                    db.execute("UPDATE skafferi SET mangd = mangd + ? WHERE nyckel = ?", (amount, same["nyckel"]))
+
+    # Det som veckan använder
 
     def _settle(self, plan_id):
-        """Drar av det förra veckan använde."""
+        """Drar av det förra veckan använde och som inte redan är draget när rätterna lagades."""
         last = self.lager.value("uttag", {})
         if last and last["plan"] != plan_id:
             with self.lager.db() as db:
-                db.executemany("UPDATE skafferi SET mangd = mangd - ? WHERE nyckel = ?",
-                               [(need, key) for key, need in last["behov"].items()])
-                db.execute("DELETE FROM skafferi WHERE mangd <= 0")
+                for key, need in last["behov"].items():
+                    self._take(db, [row for row in self._rows(db, key) if not outdated(row)], need)
             self.lager.set("uttag", {"plan": plan_id, "behov": {}, "enheter": {}})
 
     def release(self, plan_id):
@@ -120,24 +229,171 @@ class Skafferi:
         if self.lager.value("uttag", {}).get("plan") == plan_id:
             self.lager.set("uttag", {})
 
-    def mark(self, items, plan_id):
-        """Märker basvarorna på listan, och vilka av dem som redan finns hemma."""
-        self._settle(plan_id)
+    def _usable(self):
         with self.lager.db() as db:
-            stock = {r["nyckel"]: dict(r) for r in db.execute("SELECT * FROM skafferi")}
-        used, units = {}, {}
+            stock = {}
+            for row in self._rows(db):
+                if not outdated(row):
+                    stock.setdefault(base_key(row["nyckel"]), []).append(row)
+        return stock
+
+    def mark(self, items, plan_id):
+        """Märker det på listan som är basvaror eller finns hemma. Färsk mat räknas bara om någon har lagt in den."""
+        self._settle(plan_id)
+        stock, used, units = self._usable(), {}, {}
         for item in items:
+            key = identify(item["name"])[0]
+            rows = stock.get(key, [])
+            same = [row for row in rows if row["enhet"] in (None, item["unit"])]
             item["staple"] = item["pantry"] or is_durable(item["name"])
             if not item["staple"]:
-                continue
-            key, _ = identify(item["name"])
-            row = stock.get(key)
-            if row and row["enhet"] in (None, item["unit"]):
-                left = None if row["mangd"] is None else row["mangd"] - used.get(key, 0)
-                compare(item, left)
+                if not same:
+                    continue
+                item["staple"] = item["fresh"] = True
+            if same:
+                known = all(row["mangd"] is not None for row in same)
+                compare(item, sum(row["mangd"] for row in same) - used.get(key, 0) if known else None)
             else:
-                item["home"] = bool(row)
-            if not row or row["enhet"] in (None, item["unit"]):
+                item["home"] = bool(rows)
+            if not rows or same:
                 used[key], units[key] = used.get(key, 0) + item["need"], item["unit"]
             item["pantry"] = item["pantry"] or item["home"]
         self.lager.set("uttag", {"plan": plan_id, "behov": used, "enheter": units})
+
+    def spare(self, covered):
+        """Det som redan är köpt till veckan tas inte från det som ligger hemma."""
+        usage = self.lager.value("uttag", {})
+        for name, amount in covered:
+            key = identify(name)[0]
+            if key in usage.get("behov", {}):
+                usage["behov"][key] = max(0, usage["behov"][key] - amount)
+        self.lager.set("uttag", usage)
+
+    # Lagade rätter
+
+    def cooked(self):
+        """Lagade måltider per datum och måltid."""
+        return self.lager.value("lagade", {})
+
+    def is_cooked(self, entry):
+        return self.cooked().get(meal_key(entry), {}).get("titel") == entry["ratt"]["titel"]
+
+    def cook(self, entry):
+        """Drar av det som rätten använde. En vecka som redan är avräknad dras inte igen."""
+        if self.is_cooked(entry):
+            return
+        usage, taken, needs = self.lager.value("uttag", {}), [], {}
+        if usage and usage["plan"] == entry.get("plan"):
+            with self.lager.db() as db:
+                for part in entry["ratt"]["ingredienser"]:
+                    key = identify(part["vara"])[0]
+                    amount = min(part["mangd"], usage["behov"].get(key, 0))
+                    if amount > 0 and usage["enheter"].get(key) == part["enhet"]:
+                        usage["behov"][key] -= amount
+                        needs[key] = needs.get(key, 0) + amount
+                        rows = [r for r in self._rows(db, key) if r["enhet"] == part["enhet"] and not outdated(r)]
+                        taken += self._take(db, rows, amount)
+            self.lager.set("uttag", usage)
+        oldest = (today() - timedelta(days=60)).isoformat()
+        kept = {key: value for key, value in self.cooked().items() if key >= oldest}
+        self.lager.set("lagade", {**kept, meal_key(entry): {"titel": entry["ratt"]["titel"], "plan": entry.get("plan"),
+                                                            "tagit": taken, "behov": needs}})
+
+    def uncook(self, entry):
+        """Någon tryckte fel, så det som drogs av läggs tillbaka."""
+        cooked = self.cooked()
+        record = cooked.pop(meal_key(entry), None)
+        if not record:
+            return
+        with self.lager.db() as db:
+            for row in record["tagit"]:
+                db.execute("INSERT INTO skafferi (nyckel, namn, mangd, enhet, plats, bast_fore) "
+                           "VALUES (:nyckel, :namn, :mangd, :enhet, :plats, :bast_fore) "
+                           "ON CONFLICT (nyckel) DO UPDATE SET mangd = mangd + excluded.mangd", row)
+        usage = self.lager.value("uttag", {})
+        if usage and usage["plan"] == record["plan"]:
+            for key, amount in record["behov"].items():
+                usage["behov"][key] = usage["behov"].get(key, 0) + amount
+            self.lager.set("uttag", usage)
+        self.lager.set("lagade", cooked)
+
+    # Det som alltid ska finnas hemma
+
+    def minimum(self):
+        """Lägsta mängd per vara."""
+        return self.lager.value("alltid", {})
+
+    def set_minimum(self, name, amount, unit):
+        key, label = identify(name)
+        saved = {k: v for k, v in self.minimum().items() if k != key}
+        if amount:
+            saved[key] = {"namn": label, "mangd": amount, "enhet": unit}
+        self.lager.set("alltid", saved)
+
+    def top_up(self, items):
+        """Lägger till det som behövs för att komma upp i den lägsta mängden när veckan är slut."""
+        stock, usage = self._usable(), self.lager.value("uttag", {})
+        for key, wanted in self.minimum().items():
+            rows, unit = stock.get(key, []), wanted["enhet"]
+            need = usage.get("behov", {}).get(key, 0)
+            # Okänd mängd eller en annan enhet går inte att jämföra.
+            if any(row["mangd"] is None or row["enhet"] != unit for row in rows) or \
+                    (need and usage["enheter"].get(key) != unit):
+                continue
+            lacking = wanted["mangd"] - max(0, sum(row["mangd"] for row in rows) - need)
+            if lacking <= wanted["mangd"] * (1 - ENOUGH):
+                continue
+            same = [item for item in items if identify(item["name"])[0] == key and item["unit"] == unit]
+            item = next((item for item in same if not item.get("home")), same[0] if same else None)
+            if item:
+                item["missing"] = lacking + (0 if item.get("home") else item.get("missing") or item["need"])
+            else:
+                item = {"name": wanted["namn"], "need": lacking, "unit": unit, "dishes": [], "allergens": []}
+                items.append(item)
+            item |= {"pantry": False, "home": False, "staple": True, "always": lacking}
+
+    # Rester och det som snart går ut
+
+    def note_rest(self, item, done):
+        """Sparar en fråga om det som blir över när förpackningen är större än receptet kräver."""
+        rests = {key: rest for key, rest in self.lager.value("rester", {}).items() if key != str(item["id"])}
+        product = next(iter(item.get("products") or []), {})
+        size = product.get("size")
+        left = size * product["count"] - (item.get("missing") or item["need"]) if size else 0
+        if done and size and left >= size * REST_SHARE:
+            rests[str(item["id"])] = {"namn": item["name"], "mangd": round(left), "enhet": item["unit"],
+                                      "plats": "frys" if FROZEN.search(item["name"].lower()) else "kyl",
+                                      "datum": today().isoformat()}
+        self.lager.set("rester", rests)
+
+    def rests(self):
+        oldest = (today() - timedelta(days=REST_DAYS)).isoformat()
+        return {key: rest for key, rest in self.lager.value("rester", {}).items() if rest["datum"] >= oldest}
+
+    def drop_rest(self, rest_id):
+        self.lager.set("rester", {key: rest for key, rest in self.rests().items() if key != rest_id})
+
+    def soon(self):
+        """Det som har passerat sitt datum eller gör det inom en vecka, med det äldsta först."""
+        limit = (today() + timedelta(days=SOON)).isoformat()
+        return sorted((row for row in self.all() if row["bast_fore"] and row["bast_fore"] <= limit and row["kvar"] != 0),
+                      key=lambda row: row["bast_fore"])
+
+    def for_ai(self, start):
+        """Det AI:n får veta: basvaror, det som ska ätas upp med sista dagen i planen, och det som finns i frysen."""
+        home, first, frozen = [], [], []
+        limit = start + timedelta(days=SOON)
+        for row in self.all():
+            if row["kvar"] == 0 or outdated(row):
+                continue
+            last = date.fromisoformat(row["bast_fore"]) if row["bast_fore"] else None
+            text = row["namn"] + (f" {row['kvar']:g} {row['enhet']}" if row["kvar"] else "")
+            if row["plats"] == "kyl" and last and last < start:
+                continue  # Hinner gå ut innan planen börjar.
+            if row["plats"] == "kyl" or (last and last <= limit):
+                first.append((last or date.max, text + (f" (senast dag {max(1, (last - start).days + 1)})" if last else "")))
+            elif row["plats"] == "frys":
+                frozen.append(text)
+            else:
+                home.append(row["namn"])
+        return {"hemma": home, "at_upp": [text for _last, text in sorted(first)], "frys": frozen}

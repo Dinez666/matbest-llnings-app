@@ -1,0 +1,23 @@
+{% extends "bas.html" %}
+{% block title %}{{ recipe.titel if recipe else _("Recept från Mealie") }}{% endblock %}
+{% block content %}
+<h1>{{ recipe.titel if recipe else _("Recept från Mealie") }}</h1>
+{% if error %}<p class="fel" role="alert">{{ error }}</p>{% endif %}
+{% if recipe %}
+{% if recipe.beskrivning %}<p>{{ recipe.beskrivning }}</p>{% endif %}
+<p class="hjalp">{% if recipe.portioner %}{{ _("{count} portioner", count=recipe.portioner) }}{% else %}{{ _("Mealie anger inget antal portioner. Appen räknar med att receptet är för {count}.", count=family) }}{% endif %}{% if recipe.minuter %} · {{ _("{count} min", count=recipe.minuter) }}{% endif %}</p>
+{% if ready and places and not job.running %}
+<section>
+  <h2>{{ _("Lägg in i veckan") }}</h2>
+  <form method="post" action="/recept/mealie/{{ slug | urlencode }}" class="falt">
+    <label>{{ _("Dag och måltid") }} <select name="till">{% for p in places %}<option value="{{ p.varde }}" {% if p.varde == till %}selected{% endif %}>{{ _("{meal} (byter ut {title})", meal=p.text, title=p.nu) if p.nu else p.text }}</option>{% endfor %}</select></label>
+    <button type="submit">{{ _("Lägg in") }}</button>
+    <p class="hjalp">{{ _("AI:n räknar om mängderna till er familj. Godkänn sedan veckan för att få med varorna på inköpslistan.") }}</p>
+  </form>
+</section>
+{% elif not ready %}<p class="fel">{{ _("Fyll i familjen och en nyckel till AI:n först. AI:n läser ingredienserna.") }}</p>{% endif %}
+<section><h2>{{ _("Ingredienser") }}</h2><ul class="ingredienser">{% for line in recipe.rader %}<li>{{ line }}</li>{% endfor %}</ul></section>
+<section><h2>{{ _("Gör så här") }}</h2><ol class="steg">{% for s in recipe.steg %}<li>{{ s }}</li>{% endfor %}</ol></section>
+<p><a class="knapp svag" href="{{ recipe.kalla.url }}" target="_blank" rel="noopener noreferrer">{{ ikon("open_in_new") }}{{ _("Öppna i Mealie") }}</a></p>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,24 @@
+{% extends "bas.html" %}
+{% block title %}{{ _("Matkostnad") }}{% endblock %}
+{% block content %}
+<h1>{{ _("Matkostnad") }}</h1>
+<p><strong>{{ _("Ungefär {price}", price=total | ungefar) }}</strong> {{ chosen | manad }}<br><span class="hjalp">{{ _("Räknas på priserna för det ni bockar av på inköpslistan. Varor ni själva har skrivit upp saknar pris, så lägg in dem för hand om ni vill ha med dem.") }}</span></p>
+<section>
+  <h2>{{ _("Per månad") }}</h2>
+  <ul class="manader">{% for key, sum in months %}<li><a href="/kostnad?manad={{ key }}"{% if key == chosen %} aria-current="true"{% endif %}><span>{{ key | manad }}</span><span>{{ sum | ungefar }}</span></a><progress max="{{ most }}" value="{{ sum }}" aria-hidden="true"></progress></li>{% endfor %}</ul>
+</section>
+<details class="ny"><summary>{{ _("Lägg till ett köp") }}</summary>
+  <form method="post" action="/kostnad" class="falt">
+    <label>{{ _("Vad ni köpte") }} <input type="text" name="vara" required maxlength="80" autocomplete="off"></label>
+    <label>{{ _("Pris i kronor") }} <input type="text" inputmode="decimal" name="pris" required pattern="[0-9 ]+([.,][0-9]+)?" autocomplete="off"></label>
+    <label>{{ _("Datum") }} <input type="date" name="datum" value="{{ today }}" max="{{ today }}" required></label>
+    <button type="submit">{{ _("Spara") }}</button>
+  </form>
+</details>
+{% if rows %}
+<details><summary>{{ _("Alla köp") }} <span class="antal">{{ rows | length }}</span></summary>
+  <ul class="varor">{% for r in rows %}<li><div>{{ r.vara }}<br><span class="hjalp">{{ r.datum | dag }}{% if r.butik %} · {{ r.butik }}{% endif %}</span></div><span class="pris">{{ r.pris | kronor }}</span>
+    <form method="post" action="/kostnad/{{ r.id }}/ta-bort"><input type="hidden" name="manad" value="{{ chosen }}"><button class="lank" aria-label="{{ _("Ta bort {name}", name=r.vara) }}">{{ _("Ta bort") }}</button></form></li>{% endfor %}</ul>
+</details>
+{% endif %}
+{% endblock %}

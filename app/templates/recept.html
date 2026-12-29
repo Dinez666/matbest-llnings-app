@@ -2,6 +2,7 @@
 {% block title %}{{ _("Recept") }}{% endblock %}
 {% block content %}
 <h1>{{ _("Favoritrecept") }}</h1>
+{% if mealie and is_admin %}<p><a class="knapp svag" href="/recept/mealie">{{ ikon("menu_book") }}{{ _("Välj recept från Mealie") }}</a></p>{% endif %}
 {% if favorites %}
 <ul class="varor kort">{% for f in favorites %}<li><div><a class="ratt" href="/recept/{{ f.id }}">{{ f.titel }}</a><span class="hjalp">{{ _("{count} min", count=f.minuter) }} · {{ _("{count} portioner", count=f.portioner) }}</span></div></li>{% endfor %}</ul>
 {% else %}<p>{{ _("Inga favoriter än. Öppna en rätt i veckan och välj Spara som favorit, eller svara Gott efter måltiden.") }}</p>{% endif %}

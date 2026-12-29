@@ -6,13 +6,14 @@ from datetime import datetime, timedelta, timezone
 
 import httpx
 
-from . import allergier
+from . import allergier, inkop
 from .sprak import _
 
 URL = "https://world.openfoodfacts.org/api/v2/product/{}.json"
 KEY = "streckkoder"
 PAUSE = 5  # Sekunder. Open Food Facts tillåter högst 15 uppslag i minuten.
 PATIENCE = 4  # Så länge får den som byter vara vänta på svar.
+SCANNED = "skannade"  # Det familjen har kallat varor som någon har skannat.
 KEEP = timedelta(days=30)  # Innehållet i en vara kan ändras, så sedan frågar appen igen.
 KEEP_EMPTY = timedelta(days=1)  # En vara utan uppgifter kan ha fått dem i morgon.
 TAGS = {
@@ -54,6 +55,43 @@ class Varukoll:
         found = [key for key, tag in TAGS.items() if tag in tags] if tags or product.get("ingredients_text") else None
         with self._saving:
             self.lager.set(KEY, {**self._saved(), code: {"tid": datetime.now(timezone.utc).isoformat(), "allergener": found}})
+
+    # Skannade streckkoder
+
+    def product(self, code, store):
+        """Namn och mängd för en streckkod: det familjen själv har skrivit, butikens uppgifter eller Open Food Facts."""
+        code = str(int(code))
+        known = self.lager.value(SCANNED, {}).get(code)
+        if known:
+            return known
+        key = (store or {}).get("key")
+        rows = [row for hit in self.lager.value(f"sok:{key}", {}).values() for row in hit["varor"]]
+        for row in rows + (self.lager.value(f"erbjudanden:{key}") or []):
+            gtin = str(row.get("gtin") or "")
+            if gtin.isdecimal() and str(int(gtin)) == code:
+                return self._described(row["name"], row.get("amount"), row.get("unit"))
+        try:
+            response = self.http.get(URL.format(code), timeout=PATIENCE, headers={"User-Agent": "familjens-matapp/0.3"}, params={
+                "fields": "code,product_name,product_name_sv,product_quantity,product_quantity_unit"})
+            found = response.json().get("product") or {} if response.is_success else {}
+            return self._described(found.get("product_name_sv") or found.get("product_name"), found.get("product_quantity"),
+                                   found.get("product_quantity_unit"))
+        except (httpx.HTTPError, ValueError, AttributeError):  # Då får någon skriva namnet själv.
+            return None
+
+    @staticmethod
+    def _described(name, size, unit):
+        base = inkop.TO_BASE.get(str(unit or "").lower())
+        try:
+            size = float(size) * base[1] if base and size else None
+        except (TypeError, ValueError):
+            size = None
+        return {"namn": str(name)[:60], "mangd": size, "enhet": base[0] if size else "g"} if name else None
+
+    def remember(self, code, name, size, unit, place):
+        """Nästa gång någon skannar varan är allt redan ifyllt."""
+        saved = self.lager.value(SCANNED, {})
+        self.lager.set(SCANNED, {**saved, str(int(code)): {"namn": name, "mangd": size, "enhet": unit, "plats": place}})
 
     def check(self, items, allergens, progress):
         """Slår upp det som inte redan är känt, långsamt nog för Open Food Facts gräns."""

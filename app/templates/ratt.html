@@ -6,6 +6,8 @@
 {% if breaks %}<div class="fel" role="alert"><p>{{ _("Stämmer inte med familjens inställningar:") }}</p><ul>{% for b in breaks %}<li>{{ b }}</li>{% endfor %}</ul></div>{% endif %}
 <p>{{ dish.beskrivning }}</p>
 <p class="hjalp">{{ _("{count} min", count=dish.minuter) }} · {{ _("{count} portioner", count=dish.portioner) }}{% if dish.matlador %}{{ _(", varav {count} till matlådor", count=dish.matlador) }}{% endif %}{% for key in dish.utrustning %} · {{ _(EQUIPMENT.get(key, key)) }}{% endfor %}</p>
+{% if cost %}<p class="hjalp">{{ _("Ungefär {price}, eller {each} per portion. Gäller det som köps till rätten, inte det ni redan har hemma.", price=cost | ungefar, each=(cost / dish.portioner) | ungefar) }}</p>{% endif %}
+{% if cook_path %}<p><a class="knapp" href="{{ cook_path }}">{{ ikon("restaurant") }}{{ _("Laga") }}</a></p>{% endif %}
 <section>
   <h2>{{ _("Ingredienser") }}</h2>
   <ul class="ingredienser">{% for i in dish.ingredienser %}<li><strong>{{ i.mangdtext }}</strong> {{ i.vara }}</li>{% endfor %}</ul>
@@ -34,6 +36,7 @@
   <form method="post" action="/ratt/{{ slot }}/favorit"><button type="submit" class="svag">{{ ikon("favorite-fill" if favorite else "favorite") }}{{ _("Ta bort från favoriter") if favorite else _("Spara som favorit") }}</button></form>
   {% if is_admin and not job.running %}<form method="post" action="/ratt/{{ slot }}/byt"><button type="submit" class="svag">{{ ikon("autorenew") }}{{ _("Föreslå en annan rätt") }}</button></form>{% endif %}
 </div>
+{% if is_admin and mealie and not job.running %}<p><a class="knapp svag" href="{{ mealie }}">{{ ikon("menu_book") }}{{ _("Byt till ett recept från Mealie") }}</a></p>{% endif %}
 {% if is_admin and others and not job.running %}
 <details class="ny"><summary>{{ _("Byt till en favorit") }}</summary>
   <form method="post" action="/ratt/{{ slot }}/byt"><ul class="varor">{% for f in others %}<li><span>{{ f.titel }}</span><button class="svag" name="favorit" value="{{ f.id }}" aria-label="{{ _("Välj {name}", name=f.titel) }}">{{ _("Välj") }}</button></li>{% endfor %}</ul></form>

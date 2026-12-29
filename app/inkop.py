@@ -161,7 +161,7 @@ def find_products(item, settings, search, choices):
                        settings["other_allergies"], item["need"])
     preferred = choices.get(item["name"].lower())
     products.sort(key=lambda product: product["id"] != preferred)
-    item["products"] = [p if item.get("staple") else {**p, "stock": None} for p in products[:6]]
+    item["products"] = [p if item.get("staple") and not item.get("fresh") else {**p, "stock": None} for p in products[:6]]
 
 
 def build_list(items, settings, search, choices, progress=lambda text: None):
@@ -186,27 +186,38 @@ def _bought(item):
     return have + product["size"] * product["count"] if product.get("size") else max(item["need"], have)
 
 
-def keep_bought(items, old, find):
+def keep_bought(items, old, find, cooked=()):
     """Det som redan är köpt följer med när samma vecka godkänns igen.
 
     Behövs det mer än så hamnar resten på listan, och find letar upp varan på nytt. Basvaror sköts av skafferiet.
+    Det som redan lagade rätter har använt räcker inte till fler. used är hur mycket av det som raden har räknat bort.
+    Returnerar det färska som också ligger i skafferiet men redan är köpt till veckan, som (vara, mängd).
     """
+    covered = []
+    eaten = {_key(i["name"], i["unit"]): i["need"] for i in combine(cooked)}
     before = {_key(i["name"], i["unit"]): i for i in old if not i["manual"] and not i.get("staple")}
     for item in items:
         last = before.get(_key(item["name"], item["unit"]))
-        bought = _bought(last) if last and not item["pantry"] and not item.get("staple") else 0
-        if bought and bought >= item["need"] * ENOUGH:
-            item |= {"done": True, "done_by": last["done_by"]}
+        counted = item.get("staple") and not item.get("fresh")  # Resten av det färska ligger inte i skafferiet.
+        used = eaten.get(_key(item["name"], item["unit"]), 0)
+        bought = _bought(last) - used + last.get("used", 0) if last and not item["pantry"] and not counted else 0
+        item["used"] = used
+        if bought > 0 and bought >= item["need"] * ENOUGH:
+            item |= {"done": True, "done_by": last["done_by"], "staple": False, "purchase": last.get("purchase")}
             if last["done"]:  # Visa det som faktiskt köptes.
                 item |= {key: last.get(key) for key in ("products", "searched", "have", "missing")}
-        elif bought:
+                item["used"] = last.get("used", 0)
+        elif bought > 0:
             compare(item, bought)
             find(item)
+        if bought > 0 and item.get("fresh"):
+            covered.append((item["name"], min(bought, item["need"])))
+    return covered
 
 
 def version(items):
     """Ändras när listan ser annorlunda ut, men inte när en vara bockas av."""
-    shown = [{key: value for key, value in item.items() if key not in ("done", "done_by")} for item in items]
+    shown = [{key: value for key, value in item.items() if key not in ("done", "done_by", "purchase")} for item in items]
     return hashlib.sha256(json.dumps(shown, sort_keys=True).encode()).hexdigest()[:12]
 
 
@@ -225,6 +236,18 @@ def price_lines(search, settings, limit):
 
 def total(items):
     return sum(item["products"][0]["price"] for item in items if item.get("products"))
+
+
+def dish_costs(dishes, items):
+    """Ungefär vad varje rätt kostar per plats: rättens del av förpackningarna som köps till veckan."""
+    prices = {}
+    for item in items:
+        product = next(iter(item.get("products") or []), {})
+        if product.get("size") and "unit" in item:
+            prices[_key(item["name"], item["unit"])] = product["price"] / (product["size"] * product["count"])
+    costs = {dish["plats"]: sum(prices.get(_key(p["vara"], p["enhet"]), 0) * p["mangd"] for p in dish["ingredienser"])
+             for dish in dishes}
+    return {slot: cost for slot, cost in costs.items() if cost}
 
 
 def warnings_text(hits):

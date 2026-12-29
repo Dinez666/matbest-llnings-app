@@ -11,12 +11,12 @@ from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as HttpError
 
 from . import kopior, logg
-from .sidor import erbjudanden, inkop, installningar, konton, kopplingar, recept, skafferi, vecka
+from .sidor import erbjudanden, inkop, installningar, konton, kopplingar, kostnad, listor, recept, skafferi, vecka
 from .sidor.gemensamt import STATIC, Sida, go
 from .sprak import _
 from .tjanster import Tjanster
 
-AREAS = (konton, installningar, kopplingar, erbjudanden, vecka, recept, inkop, skafferi)
+AREAS = (konton, installningar, kopplingar, erbjudanden, vecka, recept, inkop, skafferi, listor, kostnad)
 OPEN_PATHS = ("/logga-in", "/start", "/halsa")
 CSP = "default-src 'self'; base-uri 'none'; object-src 'none'; form-action 'self'; frame-ancestors 'none'"
 

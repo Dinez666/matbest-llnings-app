@@ -1,0 +1,17 @@
+{% extends "bas.html" %}
+{% block title %}{{ _("Lägg till en vara") }}{% endblock %}
+{% block content %}
+<h1>{{ _("Lägg till en vara") }}</h1>
+{% if code and not found %}<p class="notis" role="status">{{ _("Streckkoden är inte känd. Skriv vad det är, så minns appen den till nästa gång.") }}</p>{% endif %}
+<form method="post" action="/skafferi/ny" class="falt">
+  {% if code %}<input type="hidden" name="kod" value="{{ code }}">{% endif %}{% if rest %}<input type="hidden" name="rest" value="{{ rest }}">{% endif %}
+  <label>{{ _("Vara") }} <input type="text" name="vara" value="{{ found.namn or "" }}" required maxlength="60" autocomplete="off"></label>
+  <p class="hjalp">{{ _("Skriv som i ett recept, till exempel kycklingfilé, utan märke. Då känner appen igen varan på inköpslistan.") }}</p>
+  <div class="rad"><label>{{ _("Mängd") }} <input type="text" inputmode="decimal" name="mangd" value="{{ found.mangd | round | int if found.mangd else "" }}" pattern="[0-9 ]+([.,][0-9]+)?" autocomplete="off"></label>
+  <label class="enhet">{{ _("Enhet") }} <select name="enhet">{% for unit in UNITS %}<option value="{{ unit }}" {% if unit == found.enhet %}selected{% endif %}>{{ _(unit) }}</option>{% endfor %}</select></label></div>
+  <fieldset><legend>{{ _("Plats") }}</legend><div class="val">{% for key, name in PLACES.items() %}<label><input type="radio" name="plats" value="{{ key }}" {% if key == (found.plats or "skafferi") %}checked{% endif %}><span>{{ _(name) }}</span></label>{% endfor %}</div></fieldset>
+  <label>{{ _("Bäst före") }} <input type="date" name="datum"></label>
+  <p class="hjalp">{{ _("Mängd och datum går att hoppa över. Med datum kan appen föreslå rätter innan varan går ut.") }}</p>
+  <button type="submit">{{ _("Spara") }}</button>
+</form>
+{% endblock %}

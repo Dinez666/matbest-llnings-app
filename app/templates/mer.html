@@ -18,7 +18,9 @@
   {% else %}<p>{{ _("Inte ifyllt än.") }}</p>{% endif %}
 </section>
 <ul class="meny">
-  {{ rad("/skafferi", "kitchen", _("Skafferiet"), _("Basvaror som finns hemma")) }}
+  {{ rad("/skafferi", "kitchen", _("Skafferiet"), _("Det som finns i skafferi, kyl och frys")) }}
+  {{ rad("/listor", "shopping_cart", _("Sparade listor"), _("Varor ni ofta köper tillsammans")) }}
+  {{ rad("/kostnad", "sell", _("Matkostnad"), _("Ungefär vad maten kostar per månad")) }}
 {% if is_admin %}
   {{ rad("/installningar", "group", _("Familjen"), _("Personer, måltider, kök och allergier")) }}
   {{ rad("/butik", "storefront", _("Butik"), store.name if store else _("Ingen vald")) }}

@@ -2,7 +2,7 @@
 
 import hashlib
 import re
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from fastapi import Depends, HTTPException, Request
@@ -24,6 +24,9 @@ STATIC = HERE / "static"
 SETUP = [("nycklar.html", "/nycklar", "Nycklar"), ("ai.html", "/ai", "AI"),
          ("installningar.html", "/installningar", "Familjen"), ("butik.html", "/butik", "Butik"),
          ("kopplingar.html", "/kopplingar", "Kopplingar"), ("anvandare.html", "/anvandare", "Användare")]
+
+
+MONTHS = ("jan", "feb", "mars", "apr", "maj", "juni", "juli", "aug", "sep", "okt", "nov", "dec")
 
 
 def go(path):
@@ -67,6 +70,21 @@ def last_day(value):
     return date_text(moment - timedelta(minutes=1) if (moment.hour, moment.minute) == (0, 0) else moment)
 
 
+def rounded(value):
+    return f"{int(value + 0.5)} kr"  # round() ger 54 för 54,50.
+
+
+def day_text(value):
+    """Ett datum som 2026-12-31, med året bara när det inte är i år."""
+    day = date.fromisoformat(value)
+    return f"{day.day}/{day.month}" + (f" {day.year}" if day.year != datetime.now(SWEDEN).year else "")
+
+
+def month_text(value):
+    year, month = value.split("-")
+    return f"{_(MONTHS[int(month) - 1])} {year}"
+
+
 def time_text(value):
     return _("{date} kl. {time}", date=date_text(value), time=f"{value.astimezone(SWEDEN):%H:%M}")
 
@@ -89,6 +107,7 @@ SCRIPT_TEXTS = ("Visa det nya", "Klart.", "Listan har ändrats.", "Välj minst e
                 "Det gick inte att spara. Kontrollera anslutningen och försök igen.",
                 "Högst {max} dagar åt gången, ni har valt {count}.",
                 "Kopierat. Klistra in i en anteckning och slå på kryssrutor där, så blir varje rad en ruta.",
+                "Hittade ingen streckkod. Prova närmare och i bra ljus.", "Det gick inte att öppna kameran.",
                 "Det finns inget kvar att köpa.", "Det gick inte att kopiera. Markera texten och kopiera den själv.")
 
 
@@ -100,7 +119,7 @@ class Sida:
         self.templates = Jinja2Templates(directory=HERE / "templates")
         self.templates.env.filters.update(
             kronor=kronor, datum=date_text, datum_sist=last_day, tid=time_text, om_dagar=days_text, behov=inkop.need_text,
-            rad=inkop.item_text,
+            rad=inkop.item_text, ungefar=rounded, dag=day_text, manad=month_text,
             varning=inkop.warnings_text, decimal=sprak.number, _t=_)
         self.templates.env.globals.update(
             _=_, LANG=sprak.current, LANGUAGES=sprak.LANGUAGES, JS=lambda: {text: _(text) for text in SCRIPT_TEXTS},

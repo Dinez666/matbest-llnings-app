@@ -118,8 +118,22 @@ def _dish(slot, recipe, answer, settings):
             "kalla": {**recipe["kalla"], "portioner": recipe["portioner"], "rader": recipe["rader"]}}
 
 
+def one(ai, settings, slot, recipe):
+    """Ett recept som familjen själv har valt, i appens format. Kastar ReceptFel om det inte passar."""
+    if allergier.contains(" \n".join([recipe["titel"], *recipe["rader"]]), settings["allergens"], settings["other_allergies"]):
+        raise recept.ReceptFel(_("Receptet innehåller något som familjen undviker."))
+    for _attempt in range(ATTEMPTS):
+        dish = _interpret(ai, settings, {slot: recipe}).get(slot)
+        if dish:
+            breaks = planering.rule_breaks(dish, settings)
+            if breaks:
+                raise recept.ReceptFel(_("Receptet passar inte: {problem}.", problem=breaks[0]))
+            return dish
+    raise recept.ReceptFel(_("AI:n kunde inte läsa receptet. Kontrollera ingredienserna i Mealie och försök igen."))
+
+
 def _words(rows, wish):
-    """Ord att leta efter i recepten: huvudorden i erbjudanden på råvaror, och familjens önskemål."""
+    """Ord att leta efter i recepten: huvudorden i erbjudanden på råvaror, familjens önskemål och det som ska ätas upp."""
     raw = [r["name"] for r in rows if re.match(r"kött|fisk|frukt|vegetar", (r.get("category") or "").lower())]
     words = re.findall(r"[a-z]{4,}", recept.fold(" ".join([*raw, wish])))
     return {w for w in words if any(pattern.search(w) for pattern in recept.FOOD.values()) or w in recept.fold(wish)}
@@ -128,7 +142,7 @@ def _words(rows, wish):
 def suggest(ai, sites, source, settings, slots, rows, avoid, wish="", progress=lambda text: None, disliked=()):
     """Rätter per plats från sajterna. En plats saknas i svaret om inget recept klarade reglerna."""
     offers = planering.offer_lines(rows, 60)
-    done, seen, words = {}, set(), _words(rows, wish)
+    done, seen, words = {}, set(), _words(rows, " ".join([wish, *settings.get("at_upp", ())]))
     for _attempt in range(ATTEMPTS):
         missing = [slot for slot in slots if slot not in done]
         if not missing:

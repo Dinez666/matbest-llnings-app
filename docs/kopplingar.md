@@ -86,3 +86,9 @@ kalenderinlägg länkar till receptet där. Utan Mealie står hela receptet i
 kalenderinlägget. Matlådor syns som lunch i kalendern
 och Home Assistant, men läggs inte in i Mealie. Appen byter bara ut måltider som den själv har lagt in. Mealies egen integration i Home Assistant
 visar också måltiderna, så välj den eller kalenderlänken för att slippa dubbletter.
+
+**Egna recept.** Skriv in dem i Mealie och tryck på **Välj recept från Mealie** under
+Recept. Välj dag och måltid, så räknar AI:n om mängderna till er familj. Godkänn sedan
+veckan för att få varorna på inköpslistan. Receptet behöver ha både ingredienser och
+steg, och allergispärrarna gäller även här. Ni kan också byta ut en rätt i veckan mot
+ett recept från Mealie. Receptet kopieras inte, utan måltiden pekar på originalet.

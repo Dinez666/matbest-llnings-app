@@ -25,7 +25,7 @@ def unfold(ics):
 
 class FakeMealie:
     def __init__(self):
-        self.recipes, self.meals, self.status = {}, {}, None
+        self.recipes, self.own, self.meals, self.status = {}, {}, {}, None
 
     def __call__(self, request):
         path = request.url.path.removeprefix("/api")
@@ -40,7 +40,12 @@ class FakeMealie:
             return httpx.Response(201, json=slug)
         if path.startswith("/recipes/"):
             slug = path.rsplit("/", 1)[1]
+            if slug in self.own:
+                return httpx.Response(200, json=self.own[slug])
             return httpx.Response(200, json={"id": f"id-{slug}"}) if slug in self.recipes else httpx.Response(404)
+        if path == "/recipes":
+            found = [r for r in self.own.values() if request.url.params["search"].lower() in r["name"].lower()]
+            return httpx.Response(200, json={"items": found})
         if request.method == "POST":
             entry_id = len(self.meals) + 100
             self.meals[entry_id] = json.loads(request.content)

@@ -63,6 +63,8 @@ något.
 - Recept från AI:n, eller från Arla och Köket
 - Bara rätter som går att laga med det ni har i köket
 - Matlådor till lunchen dagen efter, de dagar ni vill
+- Rätter som använder det i kylen som snart går ut
+- Egna recept från Mealie, direkt in i veckan
 
 <p>
   <img src="docs/bilder/familjen.png" width="32%" alt="Familjens personer, måltider, dagar och köksutrustning">
@@ -74,6 +76,9 @@ något.
 
 - Gemensam lista med antal förpackningar och ungefärlig summa
 - Förslag på att köpa extra när hållbara varor är på extrapris
+- Sparade listor, till exempel Frukost eller Städ, som läggs till med ett tryck
+- Varor som alltid ska finnas hemma köps när de håller på att ta slut
+- Ungefärlig kostnad per rätt och per månad
 - Länk till varje vara hos butiken, i Sverige. Appen
   [loggar aldrig in där åt er](docs/bestallning.md).
 
@@ -83,9 +88,21 @@ något.
   <img src="docs/bilder/erbjudanden.png" width="32%" alt="Butikens erbjudanden och prislistan">
 </p>
 
+**Laga**
+
+- Laga-läge med stor text, där ni bockar av ingredienser och steg
+- **Lagat** drar av det ni använde från skafferiet, kylen och frysen
+
+<p>
+  <img src="docs/bilder/laga.png" width="32%" alt="Laga-läget där ingredienser och steg bockas av">
+  <img src="docs/bilder/mealie-recept.png" width="32%" alt="Ett eget recept från Mealie som läggs in i veckan">
+  <img src="docs/bilder/kostnad.png" width="32%" alt="Matkostnaden per månad och alla köp">
+</p>
+
 **Minnas**
 
-- Skafferi som håller reda på basvarorna, så att ni inte köper dubbelt
+- Skafferi, kyl och frys med mängder och bäst före-datum, så att ni inte köper dubbelt
+- Streckkoder som läses med mobilkameran när ni lägger in varor
 - Omdömen: det som var gott sparas som favorit, det andra föreslås inte igen
 
 **Anpassa**
@@ -96,7 +113,7 @@ något.
 - Månadstak för AI:n, och ljust eller mörkt läge
 
 <p>
-  <img src="docs/bilder/skafferi.png" width="32%" alt="Skafferiet med basvaror och mängder">
+  <img src="docs/bilder/skafferi.png" width="32%" alt="Skafferiet med det som ska ätas upp först">
   <img src="docs/bilder/favoriter.png" width="32%" alt="Favoritrecept och rätter som inte föreslås igen">
   <img src="docs/bilder/veckan-morkt.png" width="32%" alt="Veckan i mörkt läge">
 </p>
@@ -126,4 +143,5 @@ Koden har [MIT-licensen](LICENSE). Prisdata från
 och Köket omfattas inte.
 Ikonerna är
 [Material Symbols](https://github.com/google/material-design-icons) av Google,
-Apache License 2.0.
+Apache License 2.0. Streckkoderna läses med
+[ZXing](https://github.com/zxing-js/library), MIT-licensen.

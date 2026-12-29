@@ -120,8 +120,17 @@ progress::-webkit-progress-bar { background: var(--secondary-container); } progr
 .bock button[aria-pressed=true]::after { content: ""; position: absolute; inset: -1px; background: var(--on-primary); -webkit-mask: url(bock.svg) center / contain no-repeat; mask: url(bock.svg) center / contain no-repeat; }
 .klar .vara { color: var(--on-surface-variant); text-decoration: line-through; } .klar .inre, .klar .extra, .klar .hemma { display: none; }
 .varning { color: var(--error); } .extra { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .75rem; margin: .25rem 0; } .varor .fraga { align-items: flex-start; } .fraga form { margin: 0; } form.rad .enhet { flex: 0 0 5rem; min-width: 0; } .matlador { margin: 0 0 .75rem; } .lagg-till { margin: 1rem 0 1.5rem; }
+
+/* Laga, skanna och kostnad */
+.bocka { margin: 0; padding: 0; list-style: none; font-size: 1.25rem; line-height: 1.5; } .bocka label { display: flex; gap: 1rem; align-items: flex-start; padding: .75rem 0; cursor: pointer; } .bocka li + li { border-top: 1px solid var(--outline-variant); }
+.bocka input { flex-shrink: 0; width: 1.5rem; height: 1.5rem; margin: .2rem 0 0; accent-color: var(--primary); } .bocka input:checked + span { color: var(--on-surface-variant); text-decoration: line-through; }
+#bild { display: block; width: 100%; max-height: 60vh; object-fit: cover; margin-bottom: 1rem; border-radius: .75rem; background: #000; }
+.skicka label.knapp.foto { position: relative; display: inline-flex; width: auto; padding: .5rem 1.5rem; overflow: hidden; border-radius: 1.375rem; background: var(--primary); box-shadow: none; color: var(--on-primary); font-size: .875rem; line-height: 1.25rem; }
+.skicka:has(#oppna:not([hidden])) label.knapp.foto { background: var(--secondary-container); color: var(--on-secondary-container); } #kamera .hjalp { margin-top: .75rem; }
+ .foto input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 0; cursor: pointer; } .foto:focus-within { outline: 3px solid var(--primary); outline-offset: 2px; }
+.manader { margin: 0; padding: 0; list-style: none; } .manader a { display: flex; justify-content: space-between; padding: .5rem 0 .25rem; color: inherit; text-decoration: none; } .manader a[aria-current] { font-weight: 700; } .manader progress { height: .5rem; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 .sprak, .lander { display: flex; flex-wrap: wrap; gap: .5rem 1rem; margin: 1rem 0; }
 .sprak a[aria-current] { font-weight: 700; text-decoration: none; color: inherit; }
 textarea { display: block; box-sizing: border-box; width: 100%; margin-top: .5rem; padding: .75rem; border: 1px solid; border-radius: .25rem; background: transparent; color: inherit; font: .8rem/1.5 ui-monospace, monospace; }
-.falt + .steg { margin-top: 1.25rem; } .skicka + .lista { margin-top: 1rem; }
+.falt + .steg { margin-top: 1.25rem; } .skicka + .lista, .skicka + section { margin-top: 1rem; }

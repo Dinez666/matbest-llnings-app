@@ -1,0 +1,20 @@
+{% extends "bas.html" %}
+{% block title %}{{ _("Skanna streckkod") }}{% endblock %}
+{% block content %}
+<h1>{{ _("Skanna streckkod") }}</h1>
+{% if wrong %}<p class="fel" role="alert">{{ _("En streckkod har 8 till 14 siffror.") }}</p>{% endif %}
+<p class="notis" id="skanning" role="status" hidden></p>
+<div id="kamera" hidden>
+  <video id="bild" playsinline muted hidden></video>
+  <div class="rad skicka"><button type="button" id="oppna" hidden>{{ _("Öppna kameran") }}</button>
+  <label class="knapp foto">{{ _("Fotografera streckkoden") }}<input type="file" id="foto" accept="image/*" capture="environment"></label></div>
+  <p class="hjalp">{{ _("Bilden läses i mobilen och skickas inte vidare.") }}</p>
+</div>
+<form action="/skafferi/ny" class="falt efter">
+  <label>{{ _("Eller skriv siffrorna") }} <input type="text" inputmode="numeric" name="kod" required pattern="[0-9 \-]{8,20}" autocomplete="off"></label>
+  <button type="submit" class="svag">{{ _("Sök") }}</button>
+</form>
+<p class="hjalp">{{ _("Okända koder slås upp hos Open Food Facts.") }}</p>
+<script src="/static/zxing.js?v={{ STATIC }}" defer></script>
+<script src="/static/skanna.js?v={{ STATIC }}" defer></script>
+{% endblock %}

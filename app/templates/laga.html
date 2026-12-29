@@ -1,0 +1,26 @@
+{% extends "bas.html" %}
+{% block title %}{{ dish.titel }}{% endblock %}
+{% block content %}
+<div class="laga" data-nyckel="{{ request.url.path }} {{ dish.titel }} {{ dish.portioner }}">
+<p class="hjalp"><a href="{{ back }}">{{ _("Till receptet") }}</a></p>
+<h1>{{ dish.titel }}</h1>
+<p class="hjalp">{{ _("{count} min", count=dish.minuter) }} · {{ _("{count} portioner", count=dish.portioner) }}{% if dish.matlador %}{{ _(", varav {count} till matlådor", count=dish.matlador) }}{% endif %}</p>
+<section>
+  <h2>{{ _("Ingredienser") }}</h2>
+  <ul class="bocka">{% for i in dish.ingredienser %}<li><label><input type="checkbox" autocomplete="off"><span><strong>{{ i.mangdtext }}</strong> {{ i.vara }}</span></label></li>{% endfor %}</ul>
+</section>
+<section>
+  <h2>{{ _("Gör så här") }}</h2>
+  <ol class="bocka">{% for s in dish.steg %}<li><label><input type="checkbox" autocomplete="off"><span>{{ s }}</span></label></li>{% endfor %}</ol>
+  {% if dish.kalla and dish.kalla.portioner != dish.portioner %}<p class="hjalp">{{ _("Mängder som nämns i stegen gäller {count} portioner.", count=dish.kalla.portioner) }}</p>
+  {% elif dish.bas and dish.bas.portioner != dish.portioner %}<p class="hjalp">{{ _("Mängder som nämns i stegen gäller {count} portioner.", count=dish.bas.portioner) }}</p>{% endif %}
+</section>
+{% if entry %}
+<form method="post" action="/maltid/{{ entry.datum }}/{{ entry.maltid }}/lagat" class="skicka">
+  {% if cooked %}<p class="notis" role="status">{{ _("Rätten är lagad, och det ni använde är draget från skafferiet.") }}</p><button class="svag" name="klar" value="0">{{ _("Ångra") }}</button>
+  {% else %}<button name="klar" value="1">{{ _("Lagat") }}</button><p class="hjalp">{{ _("Drar av det rätten använde från skafferiet, kylen och frysen.") }}</p>{% endif %}
+</form>
+{% endif %}
+</div>
+<script src="/static/laga.js?v={{ STATIC }}" defer></script>
+{% endblock %}

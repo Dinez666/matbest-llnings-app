@@ -12,7 +12,7 @@ from ..nycklar import FIELDS, OLLAMA, NyckelFel
 from ..primat import CHAINS
 from ..priskalla import PrisFel
 from ..sprak import _
-from .gemensamt import ADMIN, SETUP, go
+from .gemensamt import ADMIN, PLANNER, SETUP, go
 
 STORES_KEY = "butiker:" + ",".join(CHAINS)  # En ny kedja gör att listan hämtas på nytt.
 STORES_MAX_AGE = timedelta(days=7)
@@ -30,7 +30,7 @@ def routes(app, t, page):
     def more(request: Request):
         return page(request, "mer.html", settings=t.family(), store=t.store(), ai=ai.config())
 
-    @app.post("/sprak", dependencies=ADMIN)
+    @app.post("/sprak", dependencies=PLANNER)
     def choose_language(sprak_: str = Form("", alias="sprak")):
         if sprak_ not in sprak.LANGUAGES:
             raise HTTPException(422)
@@ -46,11 +46,11 @@ def routes(app, t, page):
         return page(request, "installningar.html", status_code, settings=settings, errors=errors,
                     foreign=sprak.LANGUAGES[language] if language != sprak.current() else None)
 
-    @app.get("/installningar", dependencies=ADMIN)
+    @app.get("/installningar", dependencies=PLANNER)
     def show_settings(request: Request):
         return family_page(request, t.family() or installningar.DEFAULTS, [])
 
-    @app.post("/installningar", dependencies=ADMIN)
+    @app.post("/installningar", dependencies=PLANNER)
     async def save_settings(request: Request):
         return await run_in_threadpool(store_settings, request, await request.form())
 
@@ -59,7 +59,7 @@ def routes(app, t, page):
         if errors:
             return family_page(request, settings, errors, 422)
         lager.set("installningar", settings)
-        return page.after("/installningar")
+        return page.after(request, "/installningar")
 
     # Butiken
 
@@ -80,7 +80,7 @@ def routes(app, t, page):
         return page(request, "butik.html", status_code, store=t.store(), land=land,
                     **{"query": "", "chain": "", "results": prej.stores() if land == "dk" else None, "error": None, **values})
 
-    @app.get("/butik", dependencies=ADMIN)
+    @app.get("/butik", dependencies=PLANNER)
     def find_store(request: Request, q: str = "", kedja: str = "", land: str = ""):
         land = land if land in LANDER else "se" if q else t.country()
         if land == "dk":
@@ -94,7 +94,7 @@ def routes(app, t, page):
                 error = str(problem)
         return store_page(request, land, query=query, chain=chain, results=results, error=error)
 
-    @app.post("/butik", dependencies=ADMIN)
+    @app.post("/butik", dependencies=PLANNER)
     def choose_store(request: Request, butik: str = Form("")):
         chosen = next((s for s in [*prej.stores(), *lager.value(STORES_KEY, [])] if s["key"] == butik), None)
         if not chosen:
@@ -103,7 +103,7 @@ def routes(app, t, page):
         lager.set("butik", chosen)
         if before != t.country() and (t.family() or {}).get("other_allergies"):
             return go("/installningar")  # Egna allergier är skrivna på det förra landets språk och måste ses över.
-        return page.after("/butik")
+        return page.after(request, "/butik")
 
     # Nycklarna
 

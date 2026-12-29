@@ -111,7 +111,7 @@ något.
 
 **Anpassa**
 
-- Egna konton för familjen, som administratör eller familjemedlem
+- Egna konton för familjen, som administratör, familjeadministratör eller familjemedlem
 - Maten i kalendern, i Home Assistant och i Mealie
 - Inköpslistan i Home Assistant, eller kopierad till Google Keep, Anteckningar och andra appar
 - Månadstak för AI:n, och ljust eller mörkt läge

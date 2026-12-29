@@ -12,11 +12,11 @@ from . import hemligt
 # Numren på inköpslistan återanvänds aldrig. Annars bockar en mobil med en gammal lista av fel vara.
 SHOPPING = """(id INTEGER PRIMARY KEY AUTOINCREMENT, vara TEXT NOT NULL, klar INTEGER NOT NULL DEFAULT 0, klar_av TEXT,
     egen INTEGER NOT NULL DEFAULT 0)"""
+ACCOUNTS = """(id INTEGER PRIMARY KEY, namn TEXT NOT NULL UNIQUE COLLATE NOCASE, losenord TEXT NOT NULL,
+    roll TEXT NOT NULL CHECK (roll IN ('admin', 'familjeadmin', 'medlem')))"""
 SCHEMA = f"""
 CREATE TABLE IF NOT EXISTS data (nyckel TEXT PRIMARY KEY, varde TEXT NOT NULL, sparad TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS anvandare (
-    id INTEGER PRIMARY KEY, namn TEXT NOT NULL UNIQUE COLLATE NOCASE, losenord TEXT NOT NULL,
-    roll TEXT NOT NULL CHECK (roll IN ('admin', 'medlem')));
+CREATE TABLE IF NOT EXISTS anvandare {ACCOUNTS};
 CREATE TABLE IF NOT EXISTS sessioner (
     nyckel TEXT PRIMARY KEY, anvandare INTEGER NOT NULL REFERENCES anvandare (id) ON DELETE CASCADE,
     slutar TEXT NOT NULL);
@@ -54,6 +54,18 @@ def _number_list_again(db):
     db.execute("ALTER TABLE inkop_ny RENAME TO inkop")
 
 
+def _allow_new_roles(db):
+    """Byter ut kontotabellen från en äldre version, som bara tillät behörigheterna admin och medlem."""
+    if "familjeadmin" in db.execute("SELECT sql FROM sqlite_master WHERE name = 'anvandare'").fetchone()[0]:
+        return
+    db.execute("PRAGMA foreign_keys = OFF")  # Annars tar DROP TABLE med sig sessionerna, och alla loggas ut.
+    db.execute("BEGIN IMMEDIATE")
+    db.execute(f"CREATE TABLE anvandare_ny {ACCOUNTS}")
+    db.execute("INSERT INTO anvandare_ny SELECT id, namn, losenord, roll FROM anvandare")
+    db.execute("DROP TABLE anvandare")
+    db.execute("ALTER TABLE anvandare_ny RENAME TO anvandare")
+
+
 # Kolumner som har kommit till efter hand. ungefar är 1 när appen själv har räknat ut datumet.
 ADDED = {
     "skafferi": {"plats": "TEXT NOT NULL DEFAULT 'skafferi'", "bast_fore": "TEXT", "ungefar": "INTEGER NOT NULL DEFAULT 0",
@@ -78,6 +90,9 @@ class Lager:
         with self.db() as db:
             db.execute("PRAGMA journal_mode = DELETE")  # WAL är osäkert i en mapp som delas med datorn.
             db.executescript(SCHEMA)
+        with self.db() as db:  # En egen anslutning, för främmande nycklar går inte att stänga av mitt i en ändring.
+            _allow_new_roles(db)
+        with self.db() as db:
             _number_list_again(db)
             _add_columns(db)
         hemligt.protect(self.path, self.path.parent)

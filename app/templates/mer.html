@@ -22,16 +22,18 @@
   {{ rad("/matlador", "kitchen", _("Matlådor i frysen"), _("Numrerade lådor med datum")) }}
   {{ rad("/listor", "shopping_cart", _("Sparade listor"), _("Varor ni ofta köper tillsammans")) }}
   {{ rad("/kostnad", "sell", _("Matkostnad"), _("Köpt och slängt per månad")) }}
-{% if is_admin %}
+{% if can_plan %}
   {{ rad("/installningar", "group", _("Familjen"), _("Personer, måltider, kök och allergier")) }}
   {{ rad("/butik", "storefront", _("Butik"), store.name if store else _("Ingen vald")) }}
+{% if is_admin %}
   {{ rad("/ai", "smart_toy", "AI", _(PROVIDERS[ai.provider].name) if ai.ready else _("{name}, nyckel saknas", name=_(PROVIDERS[ai.provider].name))) }}
   {{ rad("/nycklar", "key", _("Nycklar"), _("Primat, Prej och AI")) }}
   {{ rad("/kopplingar", "link", _("Kopplingar"), _("Kalender, Home Assistant och Mealie")) }}
+{% endif %}
   {{ rad("/anvandare", "manage_accounts", _("Användare"), _("Konton och behörigheter")) }}
 {% endif %}
 </ul>
-{% if is_admin %}
+{% if can_plan %}
 <section>
   <h2>{{ _("Språk") }}</h2>
   <form method="post" action="/sprak" class="falt">
@@ -40,6 +42,8 @@
     <button type="submit" class="svag">{{ _("Byt språk") }}</button>
   </form>
 </section>
+{% endif %}
+{% if is_admin %}
 <section>
   <h2>{{ _("Uppstartsguiden") }}</h2>
   <p>{{ _("Går igenom alla inställningar i tur och ordning. Inget som är sparat försvinner.") }}</p>

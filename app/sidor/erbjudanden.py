@@ -5,7 +5,7 @@ from fastapi import Request
 from .. import butiker
 from ..prisdata import current
 from ..sprak import _
-from .gemensamt import ADMIN, go
+from .gemensamt import PLANNER, go
 
 
 def routes(app, t, page):
@@ -22,14 +22,14 @@ def routes(app, t, page):
                     left=source.rows_left() if t.country() == "dk" else None, cost=source.rules.cost(0, 0, len(rows or [])),
                     prices=t.prefetch.status(t.calendar.entries()))
 
-    @app.post("/erbjudanden/hamta", dependencies=ADMIN)
+    @app.post("/erbjudanden/hamta", dependencies=PLANNER)
     def fetch_offers():
         store = t.store()
         if store:
             t.prices.offers(store["key"], force=True)
         return go("/erbjudanden")
 
-    @app.post("/erbjudanden/i-forvag", dependencies=ADMIN)
+    @app.post("/erbjudanden/i-forvag", dependencies=PLANNER)
     def fetch_ahead():
         if t.store():
             t.job.start(_("Hämtar priser"), t.prefetch.run, t.job.progress)

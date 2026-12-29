@@ -10,7 +10,8 @@ from datetime import datetime, timedelta, timezone
 
 from .sprak import _
 
-ROLES = {"admin": "Administratör", "medlem": "Familjemedlem"}
+ROLES = {"admin": "Administratör", "familjeadmin": "Familjeadministratör", "medlem": "Familjemedlem"}
+PLANNERS = ("admin", "familjeadmin")  # De som får planera och ändra allt utom kopplingar, nycklar och AI.
 SESSION_DAYS = 30
 MIN_PASSWORD, MAX_PASSWORD = 8, 200
 NOT_FIRST = "Det finns redan ett konto. Logga in i stället."
@@ -23,6 +24,11 @@ AT_ONCE, PATIENCE = threading.BoundedSemaphore(2), 5
 
 class KontoFel(Exception):
     """Fel med en text som kan visas för användaren."""
+
+
+def roles_for(by):
+    """Behörigheterna som någon med behörigheten by får dela ut."""
+    return {key: label for key, label in ROLES.items() if by == "admin" or key != "admin"}
 
 
 def _scrypt(password, salt, rounds):
@@ -90,12 +96,25 @@ class Konton:
         if not MIN_PASSWORD <= len(password) <= MAX_PASSWORD:
             raise KontoFel(_("Lösenordet ska ha mellan {low} och {high} tecken.", low=MIN_PASSWORD, high=MAX_PASSWORD))
 
-    def create(self, name, password, role, first=False):
+    @staticmethod
+    def _allowed_role(role, by):
+        if role not in roles_for(by):
+            raise KontoFel(_("Välj en behörighet."))
+
+    @staticmethod
+    def _protect_admin(db, user_id, by):
+        """Bara en administratör får röra en administratörs konto. Annars går det att ta över det och komma åt nycklarna."""
+        db.execute("BEGIN IMMEDIATE")  # Kontot kan inte få en annan behörighet mellan kontrollen och ändringen.
+        row = db.execute("SELECT roll FROM anvandare WHERE id = ?", (user_id,)).fetchone()
+        if by != "admin" and row and row["roll"] == "admin":
+            raise KontoFel(_("Bara en administratör kan ändra en administratörs konto."))
+
+    def create(self, name, password, role, first=False, by="admin"):
+        """by är behörigheten hos den som skapar kontot."""
         name = _clean(name)
         if not 1 <= len(name) <= 40:
             raise KontoFel(_("Namnet ska ha mellan 1 och 40 tecken."))
-        if role not in ROLES:
-            raise KontoFel(_("Välj en behörighet."))
+        self._allowed_role(role, by)
         self._valid_password(password)
         if first and self.any():  # Sidan är öppen för alla, så försöket ska inte kosta någon uträkning.
             raise KontoFel(_(NOT_FIRST))
@@ -150,11 +169,13 @@ class Konton:
         with self.lager.db() as db:
             db.execute("DELETE FROM sessioner WHERE nyckel = ?", (_token_key(token),))
 
-    def set_password(self, user_id, password, keep_token=None):
+    def set_password(self, user_id, password, keep_token=None, by="admin"):
         """Byter lösenord och loggar ut kontot överallt, utom i keep_token."""
         self._valid_password(password)
+        hashed = hash_password(password)
         with self.lager.db() as db:
-            db.execute("UPDATE anvandare SET losenord = ? WHERE id = ?", (hash_password(password), user_id))
+            self._protect_admin(db, user_id, by)
+            db.execute("UPDATE anvandare SET losenord = ? WHERE id = ?", (hashed, user_id))
             db.execute("DELETE FROM sessioner WHERE anvandare = ? AND nyckel != ?",
                        (user_id, _token_key(keep_token) if keep_token else ""))
 
@@ -165,15 +186,16 @@ class Konton:
             raise KontoFel(_("Det nuvarande lösenordet stämmer inte."))
         self.set_password(user_id, new, keep_token=token)
 
-    def set_role(self, user_id, role):
-        if role not in ROLES:
-            raise KontoFel(_("Välj en behörighet."))
+    def set_role(self, user_id, role, by="admin"):
+        self._allowed_role(role, by)
         with self.lager.db() as db:
+            self._protect_admin(db, user_id, by)
             db.execute("UPDATE anvandare SET roll = ? WHERE id = ?", (role, user_id))
             self._require_admin(db)
 
-    def delete(self, user_id):
+    def delete(self, user_id, by="admin"):
         with self.lager.db() as db:
+            self._protect_admin(db, user_id, by)
             db.execute("DELETE FROM anvandare WHERE id = ?", (user_id,))
             self._require_admin(db)
 

@@ -87,14 +87,18 @@ kör `docker compose down -v`.
 
 ## Behörigheter
 
-| | Administratör | Familjemedlem |
-| --- | --- | --- |
-| Se veckan, recepten och erbjudandena | ja | ja |
-| Bocka av, lägga till och byta varor på listan | ja | ja |
-| Spara favoritrecept och ge omdömen | ja | ja |
-| Planera, byta rätter och godkänna veckan | ja | nej |
-| Ändra familj, allergier, butik och AI | ja | nej |
-| Hantera konton | ja | nej |
+| | Administratör | Familjeadministratör | Familjemedlem |
+| --- | --- | --- | --- |
+| Se veckan, recepten och erbjudandena | ja | ja | ja |
+| Bocka av, lägga till och byta varor på listan | ja | ja | ja |
+| Spara favoritrecept och ge omdömen | ja | ja | ja |
+| Planera, byta rätter och godkänna veckan | ja | ja | nej |
+| Välja recept från Mealie | ja | ja | nej |
+| Ändra familj, allergier, butik och språk | ja | ja | nej |
+| Hantera konton | ja | ja, men inte administratörernas | nej |
+| Ändra kopplingar, nycklar och AI, och köra uppstartsguiden | ja | nej | nej |
+
+En familjeadministratör kan inte göra någon till administratör, inte heller sig själv.
 
 Har ingen administratör kvar sitt lösenord, kör
 `docker compose exec matapp python -m app.aterstall`.

@@ -11,7 +11,7 @@ from ..planering import MAX_BOXES, MAX_DAYS
 from ..recept import SITES
 from ..sprak import _
 from ..tid import SWEDEN
-from .gemensamt import ADMIN, go
+from .gemensamt import PLANNER, go
 
 WEEKS = 5  # Så många veckor visar kalendern, med den här veckan först.
 
@@ -91,7 +91,7 @@ def routes(app, t, page):
                     lacking=lacking_today(plan, mine), old_boxes=t.boxes.old(),
                     boxes=lager.value("matlador", 0), box_meal=planering.box_meal(settings), MAX_BOXES=MAX_BOXES)
 
-    @app.post("/veckoplan", dependencies=ADMIN)
+    @app.post("/veckoplan", dependencies=PLANNER)
     def create_plan(dag: list[date] = Form([]), lada: list[date] = Form([]), onskemal: str = Form(""),
                     kalla: list[str] = Form([]), matlador: int = Form(0, ge=0, le=MAX_BOXES)):
         settings, store = t.family(), t.store()
@@ -108,7 +108,7 @@ def routes(app, t, page):
                   sources, boxed, matlador)
         return go("/")
 
-    @app.post("/veckoplan/valda", dependencies=ADMIN)
+    @app.post("/veckoplan/valda", dependencies=PLANNER)
     def deselect_dishes(plats: list[str] = Form([]), gor: str = Form("")):
         """Byter ut eller tar bort de rätter som är förbockade."""
         plan = get_plan()
@@ -125,7 +125,7 @@ def routes(app, t, page):
             week.change(plan["id"], lambda dishes: [d for d in dishes if d["plats"] not in slots])
         return go("/")
 
-    @app.post("/veckoplan/godkann", dependencies=ADMIN)
+    @app.post("/veckoplan/godkann", dependencies=PLANNER)
     def approve_plan():
         plan, settings = get_plan(), t.family()
         breaks, unknown = week.problems(plan, settings)
@@ -134,7 +134,7 @@ def routes(app, t, page):
         job.start(_("Skapar inköpslistan"), week.shop, plan, settings, t.store())
         return go("/inkop")
 
-    @app.post("/godkann-vara", dependencies=ADMIN)
+    @app.post("/godkann-vara", dependencies=PLANNER)
     def approve_ingredient(vara: str = Form("")):
         week.approve_ingredient(vara, get_plan(), t.family())
         return go("/#godkann")
@@ -181,7 +181,7 @@ def routes(app, t, page):
         t.pantry.uncook(entry)
         return go(cook_path(entry))
 
-    @app.post("/ratt/{slot}/byt", dependencies=ADMIN)
+    @app.post("/ratt/{slot}/byt", dependencies=PLANNER)
     def change_dish(slot: str, favorit: int = Form(0)):
         plan, dish = get_dish(slot)
         settings = t.family()
@@ -196,7 +196,7 @@ def routes(app, t, page):
             job.start(_("Föreslår en ny rätt"), week.replace, settings, t.store(), plan, [slot])
         return go("/")
 
-    @app.post("/ratt/{slot}/matlador", dependencies=ADMIN)
+    @app.post("/ratt/{slot}/matlador", dependencies=PLANNER)
     def change_boxes(slot: str, antal: int = Form(ge=0, le=MAX_BOXES)):
         plan, dish = get_dish(slot)
         if job.running:

@@ -1,4 +1,4 @@
-"""Det som sidorna delar: mallarna, uppstartsguiden och kravet på administratör."""
+"""Det som sidorna delar: mallarna, uppstartsguiden och kraven på behörighet."""
 
 import hashlib
 import re
@@ -12,7 +12,7 @@ from markupsafe import Markup
 
 from .. import inkop, installningar, prej, sprak
 from ..ai import PROVIDERS
-from ..konton import ROLES
+from ..konton import PLANNERS, ROLES
 from ..lander import LANDER, of
 from ..primat import CHAINS
 from ..sprak import _
@@ -38,7 +38,13 @@ def require_admin(request: Request):
         raise HTTPException(403)
 
 
-ADMIN = [Depends(require_admin)]
+def require_planner(request: Request):
+    if not request.state.user or request.state.user["roll"] not in PLANNERS:
+        raise HTTPException(403)
+
+
+ADMIN = [Depends(require_admin)]  # Kopplingar, nycklar, AI och uppstartsguiden, som går igenom dem.
+PLANNER = [Depends(require_planner)]  # Allt annat som en familjemedlem inte får.
 
 
 def amount(text):
@@ -130,8 +136,9 @@ class Sida:
     def __call__(self, request, template, status_code=200, **context):
         user = request.state.user
         is_admin = bool(user and user["roll"] == "admin")
-        guide = is_admin and self.setup_active()
-        context |= {"user": user, "is_admin": is_admin, "job": self.t.job, "setup_active": guide}
+        guide = self.in_guide(request)
+        context |= {"user": user, "is_admin": is_admin, "can_plan": bool(user and user["roll"] in PLANNERS),
+                    "job": self.t.job, "setup_active": guide}
         step = next((n for n, (name, _path, _title) in enumerate(SETUP) if name == template), None)
         if guide and step is not None:
             context["setup"] = {"number": step + 1, "steps": SETUP,
@@ -142,7 +149,12 @@ class Sida:
     def setup_active(self):
         return bool(self.t.lager.value("uppstart"))
 
-    def after(self, path):
+    def in_guide(self, request):
+        """Bara administratören följer guiden."""
+        user = request.state.user
+        return bool(user and user["roll"] == "admin" and self.setup_active())
+
+    def after(self, request, path):
         """Nästa sida när något har sparats: nästa steg i guiden, annars veckan."""
         paths = [address for _name, address, _title in SETUP]
-        return go(paths[paths.index(path) + 1] if self.setup_active() else "/")
+        return go(paths[paths.index(path) + 1] if self.in_guide(request) else "/")

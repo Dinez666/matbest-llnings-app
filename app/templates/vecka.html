@@ -9,11 +9,13 @@
 {% if not ready %}
 <section>
   <h2>{{ _("Kom igång") }}</h2>
+  {% if can_plan %}
   {% if is_admin %}
   <form method="post" action="/uppstart"><button type="submit" name="gor" value="starta">{{ _("Fortsätt guiden") if setup_active else _("Starta guiden") }}</button></form>
   <p class="hjalp">{{ _("Eller gör stegen var för sig:") }}</p>
+  {% endif %}
   <ol class="steg">
-    <li>{% if prices_ready and ai.ready %}{{ _("Nycklarna är ifyllda") }}{% else %}<a href="/nycklar">{{ _("Fyll i nycklarna till priserna och en AI") }}</a>{% endif %}</li>
+    <li>{% if prices_ready and ai.ready %}{{ _("Nycklarna är ifyllda") }}{% elif not is_admin %}{{ _("En administratör behöver fylla i nycklarna") }}{% else %}<a href="/nycklar">{{ _("Fyll i nycklarna till priserna och en AI") }}</a>{% endif %}</li>
     <li>{% if settings %}{{ _("Familjen är ifylld") }}{% else %}<a href="/installningar">{{ _("Berätta om familjen och köket") }}</a>{% endif %}</li>
     <li>{% if store %}{{ _("{name} är vald", name=store.name) }}{% else %}<a href="/butik">{{ _("Välj butik") }}</a>{% endif %}</li>
   </ol>
@@ -41,7 +43,7 @@
 {% if old_boxes %}<p class="notis">{{ _("Mer än 3 månader i frysen") }}: {% for b in old_boxes %}{{ _("Matlåda {number}: {dish}", number=b.nummer, dish=b.ratt) }}{{ ", " if not loop.last }}{% endfor %}<br><a href="/matlador">{{ _("Matlådor i frysen") }}</a></p>{% endif %}
 
 {% if plan %}
-  {% set can_pick = is_admin and ready and not job.running %}
+  {% set can_pick = can_plan and ready and not job.running %}
   {% if breaks %}
   <div class="fel" role="alert"><p>{{ _("Det här stämmer inte med familjens inställningar. Byt rätterna innan ni handlar:") }}</p><ul>{% for b in breaks %}<li>{{ b }}</li>{% endfor %}</ul></div>
   {% endif %}
@@ -51,7 +53,7 @@
     <p>{{ _("Appen vet inte säkert vad de här innehåller. Godkänn bara det ni vet är säkert, eller byt rätt.") }}</p>
     <ul class="varor">
       {% for name in unknown %}
-      <li><span>{{ name }}</span>{% if is_admin %}<form method="post" action="/godkann-vara"><button class="svag" name="vara" value="{{ name }}" aria-label="{{ _("Godkänn {name}", name=name) }}">{{ _("Godkänn") }}</button></form>{% endif %}</li>
+      <li><span>{{ name }}</span>{% if can_plan %}<form method="post" action="/godkann-vara"><button class="svag" name="vara" value="{{ name }}" aria-label="{{ _("Godkänn {name}", name=name) }}">{{ _("Godkänn") }}</button></form>{% endif %}</li>
       {% endfor %}
     </ul>
   </section>
@@ -75,11 +77,11 @@
   </form>
   {% endif %}
   {% if plan.godkand %}<p><a class="knapp" href="/inkop">{{ _("Till inköpslistan") }}</a></p>
-  {% elif is_admin and not job.running %}
+  {% elif can_plan and not job.running %}
     {% if breaks or unknown %}<p class="hjalp">{{ _("Inköpslistan kan skapas när punkterna ovan är lösta.") }}</p>
     {% else %}<form method="post" action="/veckoplan/godkann"><button type="submit">{{ _("Godkänn och skapa inköpslista") }}</button></form>{% endif %}
   {% elif not job.running %}<p class="hjalp">{{ _("Planen är ett förslag tills en administratör har godkänt den.") }}</p>{% endif %}
-{% elif ready and not is_admin and not others and not job.running %}<p>{{ _("Ingen vecka är planerad än.") }}</p>{% endif %}
+{% elif ready and not can_plan and not others and not job.running %}<p>{{ _("Ingen vecka är planerad än.") }}</p>{% endif %}
 
 {% if others %}
 <details class="ny"{% if not plan %} open{% endif %}>
@@ -92,7 +94,7 @@
 </details>
 {% endif %}
 
-{% if is_admin and ready and not job.running %}
+{% if can_plan and ready and not job.running %}
 <details {% if not plan %}open{% endif %} class="ny">
   <summary>{{ _("Planera fler dagar") if plan or others else _("Planera veckan") }}</summary>
   <form method="post" action="/veckoplan" class="falt" id="planera" data-max="{{ MAX_DAYS }}">

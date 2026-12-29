@@ -10,7 +10,7 @@ from ..kalender import plan_dates, plan_entries
 from ..mealie import MealieFel
 from ..skafferi import today
 from ..sprak import _
-from .gemensamt import ADMIN, go
+from .gemensamt import PLANNER, go
 
 PLAN_AHEAD = 14  # Så många dagar framåt går det att lägga in ett recept från Mealie.
 
@@ -57,7 +57,7 @@ def routes(app, t, page):
                            "nu": placed.get((day.isoformat(), meal))} for meal in settings["meals"]]
         return found
 
-    @app.get("/recept/mealie", dependencies=ADMIN)
+    @app.get("/recept/mealie", dependencies=PLANNER)
     def search_mealie(request: Request, q: str = "", till: str = ""):
         found, error = [], None
         try:
@@ -66,7 +66,7 @@ def routes(app, t, page):
             error = str(problem)
         return page(request, "mealie.html", found=found, error=error, q=q, till=till, ready=t.mealie.ready)
 
-    @app.get("/recept/mealie/{slug}", dependencies=ADMIN)
+    @app.get("/recept/mealie/{slug}", dependencies=PLANNER)
     def show_mealie(request: Request, slug: str, till: str = ""):
         settings, recipe, error = t.family() or installningar.DEFAULTS, None, None
         try:
@@ -76,7 +76,7 @@ def routes(app, t, page):
         return page(request, "mealie-recept.html", recipe=recipe, error=error, slug=slug, till=till, places=places(),
                     family=settings["adults"] + settings["children"], ready=t.family() and t.ai.config()["ready"])
 
-    @app.post("/recept/mealie/{slug}", dependencies=ADMIN)
+    @app.post("/recept/mealie/{slug}", dependencies=PLANNER)
     def plan_mealie(slug: str, till: str = Form("")):
         settings = t.family()
         if till not in {place["varde"] for place in places()} or not settings or not t.mealie.ready:

@@ -196,6 +196,14 @@ def member(app, client, lager):
     return member
 
 
+@pytest.fixture
+def family_admin(app, client, lager):
+    Konton(lager).create("Cia", PASSWORD, "familjeadmin")
+    family_admin = TestClient(app)
+    family_admin.post("/logga-in", data={"namn": "Cia", "losenord": PASSWORD})
+    return family_admin
+
+
 def wait(app):
     for _ in range(500):
         if not app.state.jobb.running:

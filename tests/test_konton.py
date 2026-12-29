@@ -1,13 +1,20 @@
 import re
+import sqlite3
 import time
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 
 import pytest
 from fastapi.testclient import TestClient
 
 from app import konton
+from app.ai import Ai
 from app.konton import MAX_FAILURES, MAX_FROM_ADDRESS, KontoFel, Konton, hash_password
-from tests.conftest import PASSWORD
+from app.lager import Lager
+from app.main import create_app
+from app.primat import Primat
+from tests.conftest import FORM, PASSWORD, wait
+from tests.test_mat import plan, prepare
 
 OPEN = {("GET", "/start"), ("POST", "/start"), ("GET", "/logga-in"), ("POST", "/logga-in"), ("GET", "/halsa"),
         ("GET", "/kalender/{name}")}  # Kalendern skyddas av en hemlig nyckel, se test_kopplingar.py.
@@ -29,6 +36,14 @@ MEMBER = {("GET", "/"), ("GET", "/mer"), ("GET", "/losenord"), ("POST", "/loseno
           ("GET", "/kostnad/vara"), ("POST", "/kostnad/slangt/{waste_id}/ta-bort"), ("POST", "/skafferi/gor"),
           ("POST", "/skafferi/slangt"), ("GET", "/matlador"), ("POST", "/matlador"), ("POST", "/matlador/{box_id}/portion"),
           ("POST", "/matlador/{box_id}/uppaten"), ("POST", "/matlador/{box_id}/slangd")}
+
+# Det enda som en familjeadministratör inte når: kopplingarna, nycklarna, AI:n och guiden som går igenom dem.
+ADMIN_ONLY = {("GET", "/kopplingar"), ("POST", "/kopplingar/tider"), ("POST", "/kopplingar/ny-lank"),
+              ("POST", "/kopplingar/mealie"), ("POST", "/kopplingar/mealie/koppla-fran"), ("POST", "/kopplingar/mealie/skicka"),
+              ("POST", "/kopplingar/homeassistant"), ("POST", "/kopplingar/homeassistant/koppla-fran"),
+              ("POST", "/kopplingar/notiser"), ("POST", "/kopplingar/notiser/prova"),
+              ("POST", "/kopplingar/notiser/koppla-fran"), ("GET", "/nycklar"), ("POST", "/nycklar"), ("GET", "/ai"),
+              ("POST", "/ai"), ("POST", "/ai/prova"), ("POST", "/uppstart")}
 
 
 def routes(app):
@@ -54,6 +69,94 @@ def test_members_only_reach_their_pages(app, member):
         assert call(member, method, path).status_code == 403, (method, path)
     for method, path in MEMBER - {("POST", "/logga-ut")}:
         assert call(member, method, path).status_code != 403, (method, path)
+
+
+def test_family_admins_reach_everything_but_links_keys_and_ai(app, family_admin):
+    assert ADMIN_ONLY < routes(app)
+    for method, path in routes(app) - OPEN - {("POST", "/logga-ut")}:
+        assert (call(family_admin, method, path).status_code == 403) == ((method, path) in ADMIN_ONLY), (method, path)
+
+
+def test_family_admins_only_see_links_they_can_open(client, family_admin):
+    client.post("/uppstart", data={"gor": "starta"})  # Guiden är administratörens och får inte dyka upp här.
+    paths = ("/", "/mer", "/installningar", "/butik", "/recept/mealie", "/matlador")
+    pages = {path: family_admin.get(path).text for path in paths}
+    for path, text in pages.items():
+        assert not re.search(r'(href|action)="/(ai|nycklar|kopplingar|uppstart)\b', text), path
+    assert "Familjeadministratör" in pages["/mer"] and 'href="/installningar"' in pages["/mer"]
+    assert family_admin.post("/installningar", data=FORM, follow_redirects=False).headers["location"] == "/"
+
+
+def test_family_admin_is_told_who_fills_in_missing_keys(family_admin, lager):
+    phone = TestClient(create_app(lager, Primat(""), Ai(lager, {})), cookies=family_admin.cookies)
+    text = phone.get("/").text
+    assert "En administratör behöver fylla i nycklarna" in text and "/nycklar" not in text
+
+
+def test_family_admin_plans_changes_and_approves_the_week(app, client, family_admin, lager):
+    prepare(client)
+    assert 'action="/veckoplan"' in family_admin.get("/").text
+    assert plan(family_admin, app) == ""
+    before = lager.value("plan")["ratter"][0]
+    family_admin.post(f"/ratt/{before['plats']}/byt")
+    assert wait(app) == ""
+    after = next(d for d in lager.value("plan")["ratter"] if d["plats"] == before["plats"])
+    assert after["titel"] != before["titel"]
+    family_admin.post("/veckoplan/godkann")
+    assert wait(app) == ""
+    assert lager.value("plan")["godkand"] and lager.shopping()
+
+
+def test_family_admin_cannot_touch_administrators_or_become_one(app, family_admin, lager):
+    accounts = Konton(lager)
+    ids = {u["namn"]: u["id"] for u in accounts.all()}
+    before = accounts.all()
+    for data in ({"gor": "roll", "id": ids["Cia"], "roll": "admin"}, {"gor": "roll", "id": ids["Anna"], "roll": "medlem"},
+                 {"gor": "losenord", "id": ids["Anna"], "losenord": "nytt-losenord"}, {"gor": "ta-bort", "id": ids["Anna"]},
+                 {"gor": "skapa", "namn": "Dan", "losenord": PASSWORD, "roll": "admin"}):
+        assert family_admin.post("/anvandare", data=data).status_code == 422, data
+    assert accounts.all() == before and accounts.login("Anna", PASSWORD, "x")
+    text = family_admin.get("/anvandare").text
+    assert "Anna" in text and 'value="admin"' not in text
+
+
+def test_family_admin_manages_the_other_accounts(family_admin, lager):
+    accounts = Konton(lager)
+    family_admin.post("/anvandare", data={"gor": "skapa", "namn": "Dan", "losenord": PASSWORD, "roll": "medlem"})
+    dan = next(u["id"] for u in accounts.all() if u["namn"] == "Dan")
+    family_admin.post("/anvandare", data={"gor": "roll", "id": dan, "roll": "familjeadmin"})
+    assert next(u["roll"] for u in accounts.all() if u["id"] == dan) == "familjeadmin"
+    family_admin.post("/anvandare", data={"gor": "losenord", "id": dan, "losenord": "nytt-losenord"})
+    assert accounts.login("Dan", "nytt-losenord", "x")
+    family_admin.post("/anvandare", data={"gor": "ta-bort", "id": dan})
+    assert "Dan" not in [u["namn"] for u in accounts.all()]
+
+
+def test_accounts_from_an_older_version_stay_logged_in_and_can_get_the_new_role(tmp_path):
+    path = tmp_path / "gammal.db"
+    with closing(sqlite3.connect(path)) as db:
+        db.executescript("""
+            CREATE TABLE anvandare (
+                id INTEGER PRIMARY KEY, namn TEXT NOT NULL UNIQUE COLLATE NOCASE, losenord TEXT NOT NULL,
+                roll TEXT NOT NULL CHECK (roll IN ('admin', 'medlem')));
+            CREATE TABLE sessioner (
+                nyckel TEXT PRIMARY KEY, anvandare INTEGER NOT NULL REFERENCES anvandare (id) ON DELETE CASCADE,
+                slutar TEXT NOT NULL);""")
+        db.executemany("INSERT INTO anvandare VALUES (?, ?, ?, ?)",
+                       [(3, "Anna", hash_password(PASSWORD), "admin"), (7, "Bo", hash_password(PASSWORD), "medlem")])
+        db.execute("INSERT INTO sessioner VALUES (?, 7, '2999-01-01T00:00:00+00:00')", (konton._token_key("bos nyckel"),))
+        db.commit()
+    for _start in range(2):  # Andra starten ska inte ändra något.
+        lager = Lager(path)
+        accounts = Konton(lager)
+        assert [(u["id"], u["namn"], u["roll"]) for u in accounts.all()] == [(3, "Anna", "admin"), (7, "Bo", "medlem")]
+        assert accounts.user("bos nyckel")["namn"] == "Bo"
+    accounts.set_role(7, "familjeadmin")
+    assert accounts.user("bos nyckel")["roll"] == "familjeadmin"
+    with lager.db() as db:
+        assert not db.execute("PRAGMA foreign_key_check").fetchall()
+    accounts.delete(7)
+    assert accounts.user("bos nyckel") is None
 
 
 def test_first_account_becomes_admin_and_start_closes(visitor, app, lager):

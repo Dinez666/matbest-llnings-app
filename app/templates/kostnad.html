@@ -15,9 +15,17 @@
     <button type="submit">{{ _("Spara") }}</button>
   </form>
 </details>
+{% if waste %}
+<section>
+  <h2>{{ _("Slängt") }}</h2>
+  {% set lost = waste | map(attribute="pris") | select | sum %}{% if lost %}<p>{{ _("Ungefär {price}", price=lost | ungefar) }}</p>{% endif %}
+  <ul class="varor">{% for r in waste %}<li><div>{{ _(r.vara) }}<br><span class="hjalp">{{ r.datum | dag }}{% if r.mangd %} · {% if r.enhet == "portioner" %}{{ _("1 portion") if r.mangd == 1 else _("{count} portioner", count=r.mangd | int) }}{% else %}{{ {"need": r.mangd, "unit": r.enhet} | behov }}{% endif %}{% endif %}</span></div>{% if r.pris %}<span class="pris">{{ r.pris | ungefar }}</span>{% endif %}
+    <form method="post" action="/kostnad/slangt/{{ r.id }}/ta-bort"><input type="hidden" name="manad" value="{{ chosen }}"><button class="lank" aria-label="{{ _("Ta bort {name}", name=_(r.vara)) }}">{{ _("Ta bort") }}</button></form></li>{% endfor %}</ul>
+</section>
+{% endif %}
 {% if rows %}
 <details><summary>{{ _("Alla köp") }} <span class="antal">{{ rows | length }}</span></summary>
-  <ul class="varor">{% for r in rows %}<li><div>{{ r.vara }}<br><span class="hjalp">{{ r.datum | dag }}{% if r.butik %} · {{ r.butik }}{% endif %}</span></div><span class="pris">{{ r.pris | kronor }}</span>
+  <ul class="varor">{% for r in rows %}<li><div>{% if r.nyckel %}<a href="/kostnad/vara?nyckel={{ r.nyckel | urlencode }}">{{ r.vara }}</a>{% else %}{{ r.vara }}{% endif %}<br><span class="hjalp">{{ r.datum | dag }}{% if r.butik %} · {{ r.butik }}{% endif %}</span></div><span class="pris">{{ r.pris | kronor }}</span>
     <form method="post" action="/kostnad/{{ r.id }}/ta-bort"><input type="hidden" name="manad" value="{{ chosen }}"><button class="lank" aria-label="{{ _("Ta bort {name}", name=r.vara) }}">{{ _("Ta bort") }}</button></form></li>{% endfor %}</ul>
 </details>
 {% endif %}

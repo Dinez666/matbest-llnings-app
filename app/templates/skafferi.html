@@ -6,6 +6,7 @@
 <h1>{{ _("Skafferiet") }}</h1>
 <p>{{ _("Det som finns här köps inte in igen. Appen lägger till basvaror när ni bockar av dem på inköpslistan och räknar ner när ni har lagat maten.") }}</p>
 <div class="rad skicka"><a class="knapp" href="/skafferi/ny">{{ ikon("add") }}{{ _("Lägg till en vara") }}</a><a class="knapp svag" href="/skafferi/skanna">{{ _("Skanna streckkod") }}</a></div>
+<ul class="meny skicka"><li><a href="/matlador">{{ ikon("kitchen") }}<span class="radtext">{{ _("Matlådor i frysen") }}<span class="hjalp">{{ _("1 låda") if boxes | length == 1 else _("{count} lådor", count=boxes | length) }}</span></span>{{ ikon("chevron_right") }}</a></li></ul>
 {% if soon %}
 <section>
   <h2>{{ _("Ät upp först") }}</h2>
@@ -23,8 +24,13 @@
 {% endif %}
 {% for title, rows in places if rows %}
 <h2>{{ _(title) }}</h2>
-<ul class="varor kort">{% for r in rows %}<li class="fraga"><div class="vara">{{ _(r.namn) }}<br><span class="hjalp">{% if r.mangd is none %}{{ _("Finns hemma, mängden är inte ifylld.") }}{% else %}{{ _("Ni har ungefär {have}.", have=mangd(r)) }}{% endif %}{% if r.behov %} {% if r.mangd is not none and r.behov > r.mangd %}{{ _("Veckan behöver {need}, så det saknas {missing}.", need={"need": r.behov, "unit": r.enhet} | behov, missing={"need": r.behov - r.mangd, "unit": r.enhet} | behov) }}{% else %}{{ _("Veckan behöver {need}.", need={"need": r.behov, "unit": r.enhet} | behov) }}{% endif %}{% endif %}{% if r.bast_fore %} {{ _("Bäst före {date}.", date=r.bast_fore | dag) }}{% endif %}{% if r.minst %} {{ _("Alltid minst {amount}.", amount={"need": r.minst.mangd, "unit": r.minst.enhet} | behov) }}{% endif %}</span>
+<ul class="varor kort">{% for r in rows %}<li class="fraga"><div class="vara">{{ _(r.namn) }}<br><span class="hjalp">{% if r.mangd is none %}{{ _("Finns hemma, mängden är inte ifylld.") }}{% else %}{{ _("Ni har ungefär {have}.", have=mangd(r)) }}{% endif %}{% if r.behov %} {% if r.mangd is not none and r.behov > r.mangd %}{{ _("Veckan behöver {need}, så det saknas {missing}.", need={"need": r.behov, "unit": r.enhet} | behov, missing={"need": r.behov - r.mangd, "unit": r.enhet} | behov) }}{% else %}{{ _("Veckan behöver {need}.", need={"need": r.behov, "unit": r.enhet} | behov) }}{% endif %}{% endif %}{% if r.bast_fore %} {% if r.ungefar %}{{ _("Håller ungefär till {date}.", date=r.bast_fore | dag) }}{% else %}{{ _("Bäst före {date}.", date=r.bast_fore | dag) }}{% endif %}{% endif %}{% if r.oppnad %} {{ _("Öppnad {date}.", date=r.oppnad | dag) }}{% endif %}{% if r.minst %} {{ _("Alltid minst {amount}.", amount={"need": r.minst.mangd, "unit": r.minst.enhet} | behov) }}{% endif %}</span>
     {% if outdated(r) %}<br><strong class="varning">{{ _("Datumet har gått ut, så appen räknar inte med varan.") }}</strong>{% endif %}
+    <div class="gor">{% if r.plats == "kyl" or r.plats == "frys" %}<form method="post" action="/skafferi/gor"><input type="hidden" name="nyckel" value="{{ r.nyckel }}">
+      {% if r.plats == "frys" %}<button class="lank" name="gor" value="tina" aria-label="{{ _("Tina {name}", name=_(r.namn)) }}">{{ _("Tina") }}</button>
+      {% else %}{% if not r.oppnad %}<button class="lank" name="gor" value="oppna" aria-label="{{ _("{name} är öppnad", name=_(r.namn)) }}">{{ _("Öppnad") }}</button>{% endif %}
+      <button class="lank" name="gor" value="frys" aria-label="{{ _("Frys in {name}", name=_(r.namn)) }}">{{ _("Frys in") }}</button>{% endif %}</form>{% endif %}
+      <form method="post" action="/skafferi/slangt"><button class="lank" name="nyckel" value="{{ r.nyckel }}" aria-label="{{ _("{name} är slängd", name=_(r.namn)) }}">{{ _("Slängt") }}</button></form></div>
     <details class="inre"><summary>{{ _("Ändra") }}</summary>
       <form method="post" action="/skafferi/mangd" class="falt"><input type="hidden" name="nyckel" value="{{ r.nyckel }}">
         <div class="rad"><label>{{ _("Mängd") }} <input type="text" inputmode="decimal" name="mangd" value="{{ r.mangd | round | int if r.mangd else "" }}" pattern="[0-9 ]+([.,][0-9]+)?" autocomplete="off"></label>

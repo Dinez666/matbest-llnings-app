@@ -2,6 +2,7 @@
 {% set refresh_path = "/" %}
 {% block title %}{{ _("Veckan") }}{% endblock %}
 {% block content %}
+{% from "_lage.html" import lage with context %}
 <h1>{{ _("Veckan") }}</h1>
 {% include "_jobb.html" %}
 {% set ready = settings and store and ai.ready and prices_ready %}
@@ -37,6 +38,8 @@
 
 {% if soon %}<p class="notis">{{ _("Ät upp först: {names}", names=soon | map(attribute="namn") | map("_t") | unique | join(", ")) }}<br><a href="/skafferi">{{ _("Allt i skafferiet") }}</a></p>{% endif %}
 
+{% if old_boxes %}<p class="notis">{{ _("Mer än 3 månader i frysen") }}: {% for b in old_boxes %}{{ _("Matlåda {number}: {dish}", number=b.nummer, dish=b.ratt) }}{{ ", " if not loop.last }}{% endfor %}<br><a href="/matlador">{{ _("Matlådor i frysen") }}</a></p>{% endif %}
+
 {% if plan %}
   {% set can_pick = is_admin and ready and not job.running %}
   {% if breaks %}
@@ -59,7 +62,7 @@
     <ul class="varor">
       {% for e in meals %}{% set dish = e.ratt %}
       {% if e.lada %}<li><div><div>{{ _("Matlåda: {title}", title=dish.titel) }}</div><span class="hjalp">{{ _("Lunch") }} · {{ _("1 matlåda från dagen före") if dish.matlador == 1 else _("{count} matlådor från dagen före", count=dish.matlador) }}</span></div></li>
-      {% else %}<li><div><a class="ratt" href="/ratt/{{ dish.plats }}">{{ dish.titel }}</a><span class="hjalp">{{ _(MEALS[e.maltid]) }} · {{ _("{count} min", count=dish.minuter) }}{% if dish.matlador %} · {{ _("1 matlåda") if dish.matlador == 1 else _("{count} matlådor", count=dish.matlador) }}{% endif %}{% if dish.kalla %} · {{ dish.kalla.sajt }}{% elif plan.kallor and plan.kallor != ["ai"] %} · AI{% endif %}{% if costs[dish.plats] %} · {{ _("ca {price}", price=costs[dish.plats] | ungefar) }}{% endif %}{% if plan.godkand and is_cooked(e) %} · {{ _("Lagad") }}{% endif %}</span></div>
+      {% else %}<li><div><a class="ratt" href="/ratt/{{ dish.plats }}">{{ dish.titel }}</a><span class="hjalp">{{ _(MEALS[e.maltid]) }} · {{ _("{count} min", count=dish.minuter) }}{% if dish.matlador %} · {{ _("1 matlåda") if dish.matlador == 1 else _("{count} matlådor", count=dish.matlador) }}{% endif %}{% if dish.kalla %} · {{ dish.kalla.sajt }}{% elif plan.kallor and plan.kallor != ["ai"] %} · AI{% endif %}{% if costs[dish.plats] %} · {{ _("ca {price}", price=costs[dish.plats] | ungefar) }}{% endif %}{% if plan.godkand and is_cooked(e) %} · {{ _("Lagad") }}{% endif %}</span>{% if dish.plats in lacking %}<span class="hjalp">{{ lage(lacking[dish.plats]) }}</span>{% endif %}</div>
         {% if can_pick %}<label class="valj"><input type="checkbox" form="valda" name="plats" value="{{ dish.plats }}" aria-label="{{ _("Välj bort {title}", title=dish.titel) }}"></label>{% endif %}</li>{% endif %}
       {% endfor %}
     </ul>

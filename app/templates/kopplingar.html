@@ -52,6 +52,29 @@
   </details>
   {% endif %}
 </section>
+<section id="notiser">
+  <h2>{{ _("Notiser i mobilen") }}</h2>
+  <p>{{ _("Få en notis när en matlåda har legat i frysen i 3 månader. Den skickas genom Home Assistants app i mobilen.") }}</p>
+  <form method="post" action="/kopplingar/notiser" class="falt">
+    <label>{{ _("Adress") }} <input type="text" inputmode="url" name="adress" value="{{ notices.url or home.url }}" placeholder="http://192.168.1.10:8123" required autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+    <label>{{ _("Mobilens namn i Home Assistant") }} <input type="text" name="mobiler" value="{{ notices.phones | join(", ") }}" placeholder="notify.mobile_app_min_mobil" required autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+    <p class="hjalp">{{ _("Sök efter notify.mobile_app under Utvecklarverktyg, Åtgärder. Skriv ett komma mellan om ni är flera.") }}</p>
+    <button type="submit">{{ _("Spara och prova") }}</button>
+  </form>
+  {% if notices.ready %}
+  <ol class="steg">
+    <li>{{ _("Öppna Inställningar, Automationer och scener i Home Assistant och skapa en ny, tom automation.") }}</li>
+    <li>{{ _("Välj Redigera i YAML i menyn, byt ut allt mot texten nedan och spara.") }}</li>
+    <li>{{ _("Tryck på Skicka en testnotis.") }}</li>
+  </ol>
+  <label class="text">{{ _("Automation") }} <textarea rows="8" readonly spellcheck="false">{{ notices.automation }}</textarea></label>
+  <p class="hjalp">{{ _("Texten innehåller en hemlig kod, så dela den inte. Byter ni mobil behöver automationen bytas ut.") }}</p>
+  <form method="post" action="/kopplingar/notiser/prova" class="skicka"><button type="submit" class="svag">{{ _("Skicka en testnotis") }}</button></form>
+  <details class="inre"><summary>{{ _("Stäng av notiserna") }}</summary>
+    <form method="post" action="/kopplingar/notiser/koppla-fran"><p>{{ _("Ta också bort automationen i Home Assistant.") }}</p><button type="submit" class="svag">{{ _("Koppla från") }}</button></form>
+  </details>
+  {% endif %}
+</section>
 <section>
   <h2>{{ _("Mealie") }}</h2>
   <p>{{ _("När ni godkänner en vecka läggs recepten och måltiderna in i Mealie. Måltider som ni själva har lagt in där rörs inte.") }}</p>

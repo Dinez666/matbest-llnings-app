@@ -1,0 +1,31 @@
+{% extends "bas.html" %}
+{% block title %}{{ _("Matlådor i frysen") }}{% endblock %}
+{% macro falt(b) %}
+<div class="rad"><label class="nummer">{{ _("Nummer") }} <input type="number" inputmode="numeric" name="nummer" value="{{ b.nummer }}" min="1" max="{{ MAX_NUMBER }}" required></label>
+<label>{{ _("Portioner") }} <input type="number" inputmode="numeric" name="portioner" value="{{ b.portioner or 1 }}" min="1" max="{{ MAX_PORTIONS }}" required></label></div>
+<label>{{ _("Maträtt") }} <input type="text" name="ratt" value="{{ b.ratt or "" }}" list="ratter" maxlength="80" required autocomplete="off"></label>
+<label>{{ _("Infryst") }} <input type="date" name="infryst" value="{{ b.infryst or today }}" max="{{ today }}" required></label>
+{% endmacro %}
+{% macro portioner(count) %}{{ _("1 portion") if count == 1 else _("{count} portioner", count=count) }}{% endmacro %}
+{% block content %}
+<h1>{{ _("Matlådor i frysen") }}</h1>
+{% if error %}<p class="fel" role="alert">{{ error }}</p>{% endif %}
+<p>{{ _("Skriv numret på lådan. Appen minns vad som är i den och säger till när den har legat i frysen i 3 månader.") }}</p>
+{% if boxes %}
+<ul class="varor kort">{% for b in boxes %}<li class="lada"><span class="nummer" aria-label="{{ _("Matlåda {number}", number=b.nummer) }}">{{ b.nummer }}</span>
+  <div class="vara"><strong>{{ b.ratt }}</strong><br><span class="hjalp">{{ portioner(b.portioner) }} · {{ _("infryst {date}", date=b.infryst | dag) }}</span>
+    {% if b.gammal %}<br><strong class="varning">{{ _("Mer än 3 månader i frysen") }}</strong>{% endif %}
+    <div class="gor">{% if b.portioner > 1 %}<form method="post" action="/matlador/{{ b.id }}/portion"><button class="lank" aria-label="{{ _("Ät en portion ur matlåda {number}", number=b.nummer) }}">{{ _("Ät en portion") }}</button></form>{% endif %}
+      <form method="post" action="/matlador/{{ b.id }}/slangd"><button class="lank" aria-label="{{ _("Matlåda {number} är slängd", number=b.nummer) }}">{{ _("Slängd") }}</button></form></div>
+    <details class="inre"><summary>{{ _("Ändra") }}</summary>
+      <form method="post" action="/matlador" class="falt"><input type="hidden" name="lada" value="{{ b.id }}">{{ falt(b) }}<button class="svag">{{ _("Spara") }}</button></form>
+    </details></div>
+  <form method="post" action="/matlador/{{ b.id }}/uppaten"><button class="svag" aria-label="{{ _("Matlåda {number} är uppäten", number=b.nummer) }}">{{ _("Uppäten") }}</button></form></li>{% endfor %}</ul>
+{% endif %}
+<details class="ny"{% if draft.ratt or not boxes %} open{% endif %}><summary>{{ _("Lägg in en matlåda") }}</summary>
+  <form method="post" action="/matlador" class="falt">{{ falt(draft) }}
+    <button type="submit">{{ _("Lägg i frysen") }}</button></form>
+</details>
+<datalist id="ratter">{% for title in dishes %}<option value="{{ title }}">{% endfor %}</datalist>
+{% if is_admin and not notices %}<p class="hjalp"><a href="/kopplingar#notiser">{{ _("Få en notis i mobilen när en låda har blivit gammal") }}</a></p>{% endif %}
+{% endblock %}

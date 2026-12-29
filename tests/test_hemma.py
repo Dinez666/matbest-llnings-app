@@ -93,7 +93,7 @@ def test_rows_can_be_moved_and_merged(client, pantry):
     form = {"nyckel": "nötfärs|kyl", "mangd": "200", "enhet": "g", "plats": "frys", "datum": str(TODAY)}
     client.post("/skafferi/mangd", data=form)
     row, = pantry.all()
-    assert (row["nyckel"], row["mangd"], row["bast_fore"]) == ("nötfärs|frys", 500, str(TODAY))
+    assert (row["nyckel"], row["mangd"], row["bast_fore"]) == ("nötfärs|frys", 500, str(TODAY + timedelta(days=90)))
     for wrong in ({"plats": "garage"}, {"datum": "i morgon"}, {"enhet": "kg"}):
         assert client.post("/skafferi/mangd", data={**form, "nyckel": "nötfärs|frys", **wrong}).status_code == 422
     assert put(client, " ").status_code == 422

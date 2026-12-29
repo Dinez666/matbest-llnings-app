@@ -11,7 +11,7 @@
   <label class="enhet">{{ _("Enhet") }} <select name="enhet">{% for unit in UNITS %}<option value="{{ unit }}" {% if unit == found.enhet %}selected{% endif %}>{{ _(unit) }}</option>{% endfor %}</select></label></div>
   <fieldset><legend>{{ _("Plats") }}</legend><div class="val">{% for key, name in PLACES.items() %}<label><input type="radio" name="plats" value="{{ key }}" {% if key == (found.plats or "skafferi") %}checked{% endif %}><span>{{ _(name) }}</span></label>{% endfor %}</div></fieldset>
   <label>{{ _("Bäst före") }} <input type="date" name="datum"></label>
-  <p class="hjalp">{{ _("Mängd och datum går att hoppa över. Med datum kan appen föreslå rätter innan varan går ut.") }}</p>
+  <p class="hjalp">{{ _("Mängd och datum går att hoppa över. För kylen och frysen räknar appen då ut ett ungefärligt datum. Det säger inget om maten är säker, så titta, lukta och smaka.") }}</p>
   <button type="submit">{{ _("Spara") }}</button>
 </form>
 {% endblock %}

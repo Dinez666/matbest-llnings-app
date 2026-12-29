@@ -3,7 +3,7 @@
 [Till README](../README.md)
 
 [Allergier](#allergier) · [Veckan och inköpslistan](#veckan-och-inköpslistan) ·
-[Skafferiet](#skafferiet) · [Matkostnad](#matkostnad) · [Butik och priser](#butik-och-priser) · [Språk](#språk) · [AI och recept](#ai-och-recept)
+[Skafferiet](#skafferiet) · [Matlådor](#matlådor) · [Matkostnad](#matkostnad) · [Butik och priser](#butik-och-priser) · [Språk](#språk) · [AI och recept](#ai-och-recept)
 
 ## Allergier
 
@@ -42,6 +42,16 @@ aldrig ett klartecken. **Inget av detta ersätter etiketten. Läs den alltid.**
   markerat dras av när nästa vecka godkänns. Lagat går att ångra.
 - **Ät upp först** visar det som går ut inom en vecka. AI:n får det i första hand när
   ni planerar. Varor vars datum har gått ut räknas inte med.
+- **Ungefärliga datum.** Lämnar ni datumet tomt för något i kylen eller frysen räknar
+  appen ut ett. Trycker ni på Öppnad, Frys in eller Tina räknas det om. Dagarna är
+  försiktiga tumregler efter vad varan heter, bland annat från
+  [foodsafety.gov](https://www.foodsafety.gov/food-safety-charts/cold-food-storage-charts).
+  Datumet på förpackningen går före, och inget av det säger om maten är säker.
+- **Slängt** tar bort varan och visar den under Matkostnad. Priset räknas från det
+  senaste köpet, om ni har bockat av varan på inköpslistan.
+- **Vad kan vi laga nu?** Under Recept står det hur många varor som saknas till varje
+  favorit, räknat på det som blir över när veckan är lagad. Dagens måltid visar vad som
+  saknas enligt inköpslistan.
 - **Alltid hemma** är en lägsta mängd. Har ni mindre än så hamnar varan på
   inköpslistan, även om inget recept behöver den.
 - Är förpackningen större än receptet kräver frågar appen om ni vill spara resten.
@@ -52,6 +62,16 @@ aldrig ett klartecken. **Inget av detta ersätter etiketten. Läs den alltid.**
 - Ni kan fylla i mängden själva. Räcker den inte köps bara det som saknas.
 - Tryck på Slut om något har tagit slut.
 
+## Matlådor
+
+- Matlådor i frysen ligger under Mer och i Skafferiet. Varje låda har ett nummer, en
+  rätt, antal portioner och datumet då den frystes in. Skriv numret på själva lådan.
+- Appen föreslår det lägsta lediga numret. När lådan är uppäten blir numret ledigt.
+- Efter 3 månader står lådan med på Veckan tills den är borta. Med
+  [notiser](kopplingar.md#notiser-i-mobilen) får ni också en påminnelse i mobilen, en gång
+  per låda och mellan klockan 9 och 21.
+- Lådorna räknas inte in när AI:n planerar.
+
 ## Matkostnad
 
 - Under Mer, Matkostnad, summeras det ni bockar av på inköpslistan, månad för månad.
@@ -59,6 +79,8 @@ aldrig ett klartecken. **Inget av detta ersätter etiketten. Läs den alltid.**
   att lägga in för hand.
 - Priset per rätt är rättens del av förpackningarna som köps. Det ni redan har hemma
   räknas inte med.
+- Inköpslistan säger till när priset på en vara har ändrats med minst 5 procent sedan ni
+  köpte den sist. Tryck på raden för att se alla köp av varan.
 
 ## Butik och priser
 

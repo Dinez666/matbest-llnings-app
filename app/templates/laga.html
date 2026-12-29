@@ -21,6 +21,7 @@
   {% else %}<button name="klar" value="1">{{ _("Lagat") }}</button><p class="hjalp">{{ _("Drar av det rätten använde från skafferiet, kylen och frysen.") }}</p>{% endif %}
 </form>
 {% endif %}
+<p><a href="/matlador?ratt={{ dish.titel | urlencode }}&amp;portioner={{ dish.matlador or 1 }}">{{ _("Lägg en matlåda i frysen") }}</a></p>
 </div>
 <script src="/static/laga.js?v={{ STATIC }}" defer></script>
 {% endblock %}

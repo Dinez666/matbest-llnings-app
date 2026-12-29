@@ -35,6 +35,7 @@
       {% if p %}<br><span>{{ p.count }} × {{ p.name }}{% if p.brand %}, {{ p.brand }}{% endif %}{% if p.package %}, {{ p.package }}{% endif %}</span>{{ allergener(i) }}
         {% if p.stock and not i.done %}
         <form method="post" action="/inkop/{{ i.id }}/extra" class="extra">{% if p.stock.count > p.count %}<span class="hjalp">{{ _("Extrapris. {count} räcker i flera veckor och kostar {price}.", count=p.stock.count, price=p.stock.price | kronor) }}</span><button class="svag">{{ _("Köp {count}", count=p.stock.count) }}</button>{% else %}<span class="hjalp">{{ _("Räcker i flera veckor.") }}</span><button class="lank">{{ _("Köp bara {count}", count=p.stock.count) }}</button>{% endif %}</form>{% endif %}
+        {% if i.sist %}<br><span class="hjalp">{{ _("Dyrare än sist.") if i.sist.dyrare else _("Billigare än sist.") }} <a href="/kostnad/vara?nyckel={{ i.sist.nyckel | urlencode }}">{{ _("Samma mängd kostade {price} den {date}.", price=i.sist.pris | ungefar, date=i.sist.datum | dag) }}</a></span>{% endif %}
         {% if not p.sure %}<br><span class="hjalp">{{ _("Kontrollera hur många som behövs") }}</span>{% endif %}
         {% if i.products | length > 1 %}
         <details class="inre"><summary>{{ _("Byt vara") }}</summary>

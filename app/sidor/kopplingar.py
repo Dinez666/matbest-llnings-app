@@ -13,12 +13,12 @@ CALENDAR_PATH = "/kalender/"  # Öppen för kalenderprogram, men adressen inneh�
 
 
 def routes(app, t, page):
-    calendar, mealie, home = t.calendar, t.mealie, t.homeassistant
+    calendar, mealie, home, notices = t.calendar, t.mealie, t.homeassistant, t.notices
 
     def links_page(request, error=None, notice=None, status_code=200):
         address = f"{request.url.scheme}://{request.url.netloc}{CALENDAR_PATH}{calendar.token()}"
         return page(request, "kopplingar.html", status_code, address=address, times=calendar.times(),
-                    planned=len(calendar.upcoming()["vecka"]), mealie=mealie, home=home, error=error,
+                    planned=len(calendar.upcoming()["vecka"]), mealie=mealie, home=home, notices=notices, error=error,
                     notice=notice, approved=bool((t.week.plan() or {}).get("godkand")))
 
     @app.get("/kopplingar", dependencies=ADMIN)
@@ -81,6 +81,33 @@ def routes(app, t, page):
     def disconnect_home_assistant(request: Request):
         home.disconnect()
         return links_page(request, notice=_("Inköpslistan skickas inte längre till Home Assistant."))
+
+    @app.post("/kopplingar/notiser", dependencies=ADMIN)
+    def save_notices(request: Request, adress: str = Form(""), mobiler: str = Form("")):
+        try:
+            notices.configure(adress, mobiler)
+        except HomeAssistantFel as error:
+            return links_page(request, error=str(error), status_code=422)
+        try:
+            notices.check()
+        except HomeAssistantFel as error:
+            return links_page(request, error=_("Sparat, men anslutningen fungerar inte. {error}", error=error))
+        return links_page(request, notice=_("Sparat. Home Assistant svarar. Lägg nu in automationen nedan."))
+
+    @app.post("/kopplingar/notiser/prova", dependencies=ADMIN)
+    def try_notice(request: Request):
+        if not notices.ready:
+            raise HTTPException(422)
+        try:
+            notices.send(_("Matappen"), _("Notiserna fungerar."))
+        except HomeAssistantFel as error:
+            return links_page(request, error=str(error))
+        return links_page(request, notice=_("Skickat. Kommer ingen notis, kontrollera automationen och mobilens namn."))
+
+    @app.post("/kopplingar/notiser/koppla-fran", dependencies=ADMIN)
+    def disconnect_notices(request: Request):
+        notices.disconnect()
+        return links_page(request, notice=_("Notiserna är avstängda."))
 
     @app.get(CALENDAR_PATH + "{name}")
     def calendar_file(name: str):

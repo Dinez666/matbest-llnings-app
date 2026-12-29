@@ -44,6 +44,7 @@ def routes(app, t, page):
 
         def view(items):
             buy = [i for i in items if not i.get("pantry")]
+            inkop.note_last_price(buy, lager.last_prices())
             return {"buy": buy, "ask": [i for i in items if i.get("pantry") and not i.get("home")],
                     "home": [i for i in items if i.get("home")], "total": inkop.total(buy),
                     "stopped": [i for i in items if i["stops"]],
@@ -103,7 +104,8 @@ def routes(app, t, page):
         product = next(iter(item.get("products") or []), {})
         if done and product.get("price"):
             bought = lager.add_purchase(today().isoformat(), product["name"], product["price"],
-                                        lager.value("inkopsinfo", {}).get("butik") or "")
+                                        lager.value("inkopsinfo", {}).get("butik") or "", identify(item["name"])[0],
+                                        (product.get("size") or 0) * product.get("count", 0), item.get("unit"))
             lager.update_shopping(item["id"], {"purchase": bought})
         elif item.get("purchase"):
             lager.remove_purchase(item["purchase"])

@@ -5,8 +5,9 @@ from datetime import date
 
 from fastapi import Form, HTTPException, Request
 
+from .. import hallbarhet
 from ..planering import UNITS
-from ..skafferi import COMMON, PLACES, identify, outdated, today
+from ..skafferi import COMMON, PLACES, base_key, identify, outdated, today
 from .gemensamt import amount, go
 
 
@@ -32,7 +33,8 @@ def routes(app, t, page):
         return page(request, "skafferi.html", places=[(title, [r for r in rows if r["plats"] == key])
                                                       for key, title in PLACES.items()],
                     soon=pantry.soon(), rests=pantry.rests(), minimum=minimum, today=today().isoformat(), outdated=outdated,
-                    UNITS=UNITS, PLACES=PLACES, common=[n for n in COMMON if identify(n)[0] not in known])
+                    UNITS=UNITS, PLACES=PLACES, boxes=t.boxes.all(),
+                    common=[n for n in COMMON if identify(n)[0] not in known])
 
     @app.post("/skafferi")
     def add_to_pantry(vara: list[str] = Form([])):
@@ -62,7 +64,10 @@ def routes(app, t, page):
         check(plats, enhet)
         if not name or (kod and not re.fullmatch(r"\d{8,14}", kod)):
             raise HTTPException(422)
-        pantry.put(name, measured, enhet, plats, best_before)
+        guessed = not best_before and plats != "skafferi"
+        if guessed:
+            best_before = hallbarhet.last_day(name, plats, today())
+        pantry.put(name, measured, enhet, plats, best_before, guessed)
         if kod:
             t.labels.remember(kod, name, measured, enhet, plats)
         if rest:
@@ -97,6 +102,25 @@ def routes(app, t, page):
         if not name or enhet not in UNITS:
             raise HTTPException(422)
         pantry.set_minimum(name, amount(minst), enhet)
+        t.week.restock()
+        return go("/skafferi")
+
+    @app.post("/skafferi/gor")
+    def handle_item(nyckel: str = Form(""), gor: str = Form("")):
+        if gor not in ("oppna", "frys", "tina") or not pantry.handle(nyckel, gor):
+            raise HTTPException(422)
+        return go("/skafferi")
+
+    @app.post("/skafferi/slangt")
+    def throw_item(nyckel: str = Form("")):
+        """Varan är slut hemma och hamnar bland det som har slängts, med priset från det senaste köpet."""
+        row = next((r for r in pantry.all() if r["nyckel"] == nyckel), None)
+        if not row:
+            raise HTTPException(422)
+        last = t.lager.last_prices().get((base_key(nyckel), row["enhet"]))
+        price = last["pris"] / last["mangd"] * row["mangd"] if last and row["mangd"] else None
+        t.lager.add_waste(today().isoformat(), row["namn"], row["mangd"], row["enhet"], price)
+        pantry.remove_row(nyckel)
         t.week.restock()
         return go("/skafferi")
 

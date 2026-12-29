@@ -78,7 +78,7 @@ något.
 - Förslag på att köpa extra när hållbara varor är på extrapris
 - Sparade listor, till exempel Frukost eller Städ, som läggs till med ett tryck
 - Varor som alltid ska finnas hemma köps när de håller på att ta slut
-- Ungefärlig kostnad per rätt och per månad
+- Ungefärlig kostnad per rätt och per månad, och hur priset på en vara har ändrats
 - Länk till varje vara hos butiken, i Sverige. Appen
   [loggar aldrig in där åt er](docs/bestallning.md).
 
@@ -92,6 +92,7 @@ något.
 
 - Laga-läge med stor text, där ni bockar av ingredienser och steg
 - **Lagat** drar av det ni använde från skafferiet, kylen och frysen
+- Favoriterna visar vad som går att laga nu med det ni har hemma
 
 <p>
   <img src="docs/bilder/laga.png" width="32%" alt="Laga-läget där ingredienser och steg bockas av">
@@ -102,6 +103,9 @@ något.
 **Minnas**
 
 - Skafferi, kyl och frys med mängder och bäst före-datum, så att ni inte köper dubbelt
+- Numrerade matlådor i frysen, med en notis när en låda har legat i 3 månader
+- Ungefärliga datum som räknas om när något öppnas, fryses in eller tinas
+- Det som slängs, och ungefär vad det kostade
 - Streckkoder som läses med mobilkameran när ni lägger in varor
 - Omdömen: det som var gott sparas som favorit, det andra föreslås inte igen
 
@@ -114,6 +118,7 @@ något.
 
 <p>
   <img src="docs/bilder/skafferi.png" width="32%" alt="Skafferiet med det som ska ätas upp först">
+  <img src="docs/bilder/matlador.png" width="32%" alt="Numrerade matlådor i frysen, där en har legat för länge">
   <img src="docs/bilder/favoriter.png" width="32%" alt="Favoritrecept och rätter som inte föreslås igen">
   <img src="docs/bilder/veckan-morkt.png" width="32%" alt="Veckan i mörkt läge">
 </p>

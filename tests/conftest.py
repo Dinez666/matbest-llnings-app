@@ -9,7 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.ai import Ai
-from app.homeassistant import HomeAssistant
+from app.homeassistant import HomeAssistant, Notiser
 from app.kalender import SWEDEN
 from app.konton import Konton
 from app.lager import Lager
@@ -170,7 +170,8 @@ def app(fake, fake_ai, off, home, lager):
     return create_app(lager, Primat("nyckel", transport=httpx.MockTransport(fake)),
                       Ai(lager, {"OLLAMA_URL": "http://ollama"}, httpx.MockTransport(fake_ai)),
                       httpx.Client(transport=httpx.MockTransport(food_facts)), off_pause=0,
-                      homeassistant=HomeAssistant(lager, httpx.MockTransport(home)))
+                      homeassistant=HomeAssistant(lager, httpx.MockTransport(home)),
+                      notices=Notiser(lager, httpx.MockTransport(home)))
 
 
 @pytest.fixture

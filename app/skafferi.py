@@ -3,7 +3,7 @@
 import re
 from datetime import date, datetime, timedelta
 
-from . import allergier
+from . import allergier, hallbarhet
 from .tid import SWEDEN
 
 # Varor som räknas som samma sak hemma, till exempel spaghetti och penne.
@@ -146,7 +146,7 @@ class Skafferi:
             else:
                 db.execute("INSERT INTO skafferi (nyckel, namn) VALUES (?, ?)", (key, label))
 
-    def put(self, name, amount, unit, place="skafferi", best_before=None):
+    def put(self, name, amount, unit, place="skafferi", best_before=None, guessed=False, opened=None):
         """Lägger till en vara på en plats. Finns den redan där läggs mängden till och det tidigaste datumet gäller."""
         key, label = identify(name)
         row_key = _row_key(key, place)
@@ -155,9 +155,39 @@ class Skafferi:
             if old:
                 if amount and old["mangd"] and old["enhet"] == unit:
                     amount += old["mangd"]
-                best_before = min(filter(None, (old["bast_fore"], best_before)), default=None)
-            db.execute("INSERT OR REPLACE INTO skafferi (nyckel, namn, mangd, enhet, plats, bast_fore) VALUES (?, ?, ?, ?, ?, ?)",
-                       (row_key, label, amount or None, unit if amount else None, place, best_before))
+                if old["bast_fore"] and (not best_before or old["bast_fore"] <= best_before):
+                    best_before, guessed = old["bast_fore"], old["ungefar"]
+                opened = opened or old["oppnad"]
+            db.execute("INSERT OR REPLACE INTO skafferi (nyckel, namn, mangd, enhet, plats, bast_fore, ungefar, oppnad) "
+                       "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                       (row_key, label, amount or None, unit if amount else None, place, best_before,
+                        int(bool(guessed and best_before)), opened))
+
+    def _moved_date(self, row, place, best_before):
+        """(datum, om det är ungefärligt) när raden ändras. Det någon själv har skrivit gäller alltid."""
+        if best_before != row["bast_fore"] or place == row["plats"]:
+            return best_before, bool(row["ungefar"]) and best_before == row["bast_fore"]
+        if place == "frys":
+            return hallbarhet.last_day(row["namn"], "frys", today()), True
+        if row["plats"] == "frys":
+            return (hallbarhet.last_day(row["namn"], "tinad", today()), True) if place == "kyl" else (None, False)
+        if place == "kyl" and not best_before:
+            return hallbarhet.last_day(row["namn"], "kyl", today()), True
+        return (None, False) if row["ungefar"] else (best_before, False)
+
+    def handle(self, row_key, action):
+        """Varan i kylen eller frysen har öppnats, frysts in eller tinats, så datumet räknas om."""
+        row = next((r for r in self.all() if r["nyckel"] == row_key), None)
+        if not row or row["plats"] != ("frys" if action == "tina" else "kyl"):
+            return False
+        if action == "oppna":
+            last = min(filter(None, (row["bast_fore"], hallbarhet.last_day(row["namn"], "oppnad", today()))))
+            with self.lager.db() as db:
+                db.execute("UPDATE skafferi SET oppnad = ?, ungefar = CASE WHEN bast_fore = ? THEN ungefar ELSE 1 END, "
+                           "bast_fore = ? WHERE nyckel = ?", (today().isoformat(), last, last, row_key))
+        else:
+            self.edit(row_key, row["mangd"], row["enhet"], "kyl" if action == "tina" else "frys", row["bast_fore"])
+        return True
 
     def edit(self, row_key, amount, unit, place, best_before):
         """Ändrar en rad. Flyttas den till en plats där varan redan finns slås de ihop."""
@@ -165,13 +195,16 @@ class Skafferi:
             row = db.execute("SELECT * FROM skafferi WHERE nyckel = ?", (row_key,)).fetchone()
             if not row:
                 return
+            best_before, guessed = self._moved_date(row, place, best_before)
+            opened = row["oppnad"] if place == row["plats"] else None
             moved = _row_key(base_key(row_key), place)
             if moved == row_key or not db.execute("SELECT 1 FROM skafferi WHERE nyckel = ?", (moved,)).fetchone():
-                db.execute("UPDATE skafferi SET nyckel = ?, mangd = ?, enhet = ?, plats = ?, bast_fore = ? WHERE nyckel = ?",
-                           (moved, amount, unit if amount else None, place, best_before, row_key))
+                db.execute("UPDATE skafferi SET nyckel = ?, mangd = ?, enhet = ?, plats = ?, bast_fore = ?, ungefar = ?, "
+                           "oppnad = ? WHERE nyckel = ?",
+                           (moved, amount, unit if amount else None, place, best_before, int(guessed), opened, row_key))
                 return
             db.execute("DELETE FROM skafferi WHERE nyckel = ?", (row_key,))
-        self.put(row["namn"], amount, unit, place, best_before)
+        self.put(row["namn"], amount, unit, place, best_before, guessed, opened)
 
     def remove(self, key):
         """Varan är slut överallt."""
@@ -307,9 +340,10 @@ class Skafferi:
             return
         with self.lager.db() as db:
             for row in record["tagit"]:
-                db.execute("INSERT INTO skafferi (nyckel, namn, mangd, enhet, plats, bast_fore) "
-                           "VALUES (:nyckel, :namn, :mangd, :enhet, :plats, :bast_fore) "
-                           "ON CONFLICT (nyckel) DO UPDATE SET mangd = mangd + excluded.mangd", row)
+                db.execute("INSERT INTO skafferi (nyckel, namn, mangd, enhet, plats, bast_fore, ungefar, oppnad) "
+                           "VALUES (:nyckel, :namn, :mangd, :enhet, :plats, :bast_fore, :ungefar, :oppnad) "
+                           "ON CONFLICT (nyckel) DO UPDATE SET mangd = mangd + excluded.mangd",
+                           {"ungefar": 0, "oppnad": None, **row})
         usage = self.lager.value("uttag", {})
         if usage and usage["plan"] == record["plan"]:
             for key, amount in record["behov"].items():
@@ -378,6 +412,23 @@ class Skafferi:
         limit = (today() + timedelta(days=SOON)).isoformat()
         return sorted((row for row in self.all() if row["bast_fore"] and row["bast_fore"] <= limit and row["kvar"] != 0),
                       key=lambda row: row["bast_fore"])
+
+    def lacking(self, dish, rows):
+        """Det som saknas för att laga rätten nu, av det som blir över när veckan är lagad. rows kommer från all.
+
+        kolla är basvaror som ingen har lagt in, och varor där mängden inte går att jämföra.
+        """
+        stock, missing, unsure = {}, [], []
+        for row in rows:
+            if row["kvar"] != 0 and not outdated(row):
+                stock.setdefault(base_key(row["nyckel"]), []).append(row)
+        for part in dish["ingredienser"]:
+            found = stock.get(identify(part["vara"])[0], [])
+            same = [row for row in found if row["enhet"] == part["enhet"]]
+            if any(row["kvar"] is None for row in found) or sum(r["kvar"] for r in same) >= part["mangd"] * ENOUGH:
+                continue
+            (unsure if part["basvara"] or (found and not same) else missing).append(part["vara"])
+        return {"saknas": missing, "kolla": unsure}
 
     def for_ai(self, start):
         """Det AI:n får veta: basvaror, det som ska ätas upp med sista dagen i planen, och det som finns i frysen."""

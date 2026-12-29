@@ -60,6 +60,14 @@ def routes(app, t, page):
         same = plan and lager.value("inkopsinfo", {}).get("plan") == plan["id"]
         return inkop.dish_costs(plan["ratter"], lager.shopping()) if same else {}
 
+    def lacking_today(plan, entries):
+        """Vad som saknas till dagens måltider, per plats i planen."""
+        if not plan or not plan["godkand"] or lager.value("inkopsinfo", {}).get("plan") != plan["id"]:
+            return {}
+        now, items = datetime.now(SWEDEN).date().isoformat(), lager.shopping()
+        return {e["ratt"]["plats"]: inkop.dish_lacking(e["ratt"], items) for e in entries
+                if e["datum"] == now and not e.get("lada") and not t.pantry.is_cooked(e)}
+
     @app.get("/")
     def show_week(request: Request):
         settings, plan = t.family(), week.plan()
@@ -80,6 +88,7 @@ def routes(app, t, page):
                     dates=bookable(today), planned=planned,
                     picked=free[:settings["days"]] if settings else [], day_label=planering.day_label, MAX_DAYS=MAX_DAYS,
                     costs=costs(plan), is_cooked=t.pantry.is_cooked, soon=t.pantry.soon(),
+                    lacking=lacking_today(plan, mine), old_boxes=t.boxes.old(),
                     boxes=lager.value("matlador", 0), box_meal=planering.box_meal(settings), MAX_BOXES=MAX_BOXES)
 
     @app.post("/veckoplan", dependencies=ADMIN)

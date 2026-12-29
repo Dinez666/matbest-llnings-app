@@ -1,0 +1,8 @@
+{% extends "bas.html" %}
+{% block title %}{{ _("Prishistorik") }}{% endblock %}
+{% block content %}
+<h1>{{ _("Prishistorik") }}</h1>
+<p>{{ _("Vad {name} har kostat när ni har bockat av den på inköpslistan.", name=name) }}</p>
+<ul class="varor kort">{% for r in rows %}<li><div>{{ r.vara }}<br><span class="hjalp">{{ r.datum | dag }}{% if r.butik %} · {{ r.butik }}{% endif %}</span></div>
+  <span class="pris">{{ r.pris | kronor }}{% if r.mangd %}<br><span class="hjalp">{{ (r.pris / r.mangd * (1 if r.enhet == "st" else 1000)) | kronor }}/{{ _({"g": "kg", "ml": "l"}.get(r.enhet, r.enhet)) }}</span>{% endif %}</span></li>{% endfor %}</ul>
+{% endblock %}

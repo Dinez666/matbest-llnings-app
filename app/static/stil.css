@@ -128,6 +128,8 @@ progress::-webkit-progress-bar { background: var(--secondary-container); } progr
 .skicka label.knapp.foto { position: relative; display: inline-flex; width: auto; padding: .5rem 1.5rem; overflow: hidden; border-radius: 1.375rem; background: var(--primary); box-shadow: none; color: var(--on-primary); font-size: .875rem; line-height: 1.25rem; }
 .skicka:has(#oppna:not([hidden])) label.knapp.foto { background: var(--secondary-container); color: var(--on-secondary-container); } #kamera .hjalp { margin-top: .75rem; }
  .foto input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 0; cursor: pointer; } .foto:focus-within { outline: 3px solid var(--primary); outline-offset: 2px; }
+.gor, .gor form { display: flex; flex-wrap: wrap; gap: 0 1.25rem; } .varor .lada { align-items: flex-start; } .lada .vara { flex: 1; min-width: 0; } .lada form { margin: 0; }
+span.nummer { display: grid; place-items: center; flex-shrink: 0; min-width: 2.5rem; height: 2.5rem; padding: 0 .5rem; border-radius: 1.25rem; background: var(--secondary-container); color: var(--on-secondary-container); font-size: 1.125rem; font-weight: 700; }
 .manader { margin: 0; padding: 0; list-style: none; } .manader a { display: flex; justify-content: space-between; padding: .5rem 0 .25rem; color: inherit; text-decoration: none; } .manader a[aria-current] { font-weight: 700; } .manader progress { height: .5rem; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 .sprak, .lander { display: flex; flex-wrap: wrap; gap: .5rem 1rem; margin: 1rem 0; }

@@ -19,8 +19,9 @@
 </section>
 <ul class="meny">
   {{ rad("/skafferi", "kitchen", _("Skafferiet"), _("Det som finns i skafferi, kyl och frys")) }}
+  {{ rad("/matlador", "kitchen", _("Matlådor i frysen"), _("Numrerade lådor med datum")) }}
   {{ rad("/listor", "shopping_cart", _("Sparade listor"), _("Varor ni ofta köper tillsammans")) }}
-  {{ rad("/kostnad", "sell", _("Matkostnad"), _("Ungefär vad maten kostar per månad")) }}
+  {{ rad("/kostnad", "sell", _("Matkostnad"), _("Köpt och slängt per månad")) }}
 {% if is_admin %}
   {{ rad("/installningar", "group", _("Familjen"), _("Personer, måltider, kök och allergier")) }}
   {{ rad("/butik", "storefront", _("Butik"), store.name if store else _("Ingen vald")) }}

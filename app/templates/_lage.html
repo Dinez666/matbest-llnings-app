@@ -1,0 +1,1 @@
+{% macro lage(l) %}{% if l.saknas %}{{ _("Saknas: {names}", names=l.saknas | join(", ")) }}{% elif not l.kolla %}{{ _("Allt finns hemma") }}{% endif %}{% if l.kolla %}{% if l.saknas %} · {% endif %}{{ _("Kontrollera: {names}", names=l.kolla | join(", ")) }}{% endif %}{% endmacro %}

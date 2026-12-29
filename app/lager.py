@@ -27,6 +27,11 @@ CREATE TABLE IF NOT EXISTS omdomen (
 CREATE TABLE IF NOT EXISTS skafferi (nyckel TEXT PRIMARY KEY, namn TEXT NOT NULL, mangd REAL, enhet TEXT);
 CREATE TABLE IF NOT EXISTS kop (
     id TEXT PRIMARY KEY, datum TEXT NOT NULL, vara TEXT NOT NULL, pris REAL NOT NULL, butik TEXT NOT NULL DEFAULT '');
+CREATE TABLE IF NOT EXISTS slangt (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, datum TEXT NOT NULL, vara TEXT NOT NULL, mangd REAL, enhet TEXT, pris REAL);
+CREATE TABLE IF NOT EXISTS lador (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, nummer INTEGER NOT NULL UNIQUE, ratt TEXT NOT NULL, portioner INTEGER NOT NULL,
+    infryst TEXT NOT NULL, pamind TEXT);
 """
 
 
@@ -49,13 +54,21 @@ def _number_list_again(db):
     db.execute("ALTER TABLE inkop_ny RENAME TO inkop")
 
 
-def _add_pantry_places(db):
-    """Skafferiet från en äldre version saknar plats och datum."""
-    known = {row["name"] for row in db.execute("PRAGMA table_info(skafferi)")}
-    if "plats" not in known:
-        db.execute("ALTER TABLE skafferi ADD COLUMN plats TEXT NOT NULL DEFAULT 'skafferi'")
-    if "bast_fore" not in known:
-        db.execute("ALTER TABLE skafferi ADD COLUMN bast_fore TEXT")
+# Kolumner som har kommit till efter hand. ungefar är 1 när appen själv har räknat ut datumet.
+ADDED = {
+    "skafferi": {"plats": "TEXT NOT NULL DEFAULT 'skafferi'", "bast_fore": "TEXT", "ungefar": "INTEGER NOT NULL DEFAULT 0",
+                 "oppnad": "TEXT"},
+    "kop": {"nyckel": "TEXT", "mangd": "REAL", "enhet": "TEXT"},
+}
+
+
+def _add_columns(db):
+    """Lägger till det som saknas i en databas från en äldre version."""
+    for table, columns in ADDED.items():
+        known = {row["name"] for row in db.execute(f"PRAGMA table_info({table})")}
+        for name, kind in columns.items():
+            if name not in known:
+                db.execute(f"ALTER TABLE {table} ADD COLUMN {name} {kind}")
 
 
 class Lager:
@@ -66,7 +79,7 @@ class Lager:
             db.execute("PRAGMA journal_mode = DELETE")  # WAL är osäkert i en mapp som delas med datorn.
             db.executescript(SCHEMA)
             _number_list_again(db)
-            _add_pantry_places(db)
+            _add_columns(db)
         hemligt.protect(self.path, self.path.parent)
 
     @contextmanager
@@ -154,15 +167,40 @@ class Lager:
         with self.db() as db:
             return [dict(row) for row in db.execute("SELECT * FROM kop ORDER BY datum DESC, rowid DESC")]
 
-    def add_purchase(self, when, name, price, store=""):
+    def add_purchase(self, when, name, price, store="", key=None, amount=None, unit=None):
+        """key är varans nyckel i skafferiet. Med mängden går det att jämföra priset med nästa gång."""
         purchase_id = uuid.uuid4().hex
         with self.db() as db:
-            db.execute("INSERT INTO kop VALUES (?, ?, ?, ?, ?)", (purchase_id, when, name, price, store))
+            db.execute("INSERT INTO kop (id, datum, vara, pris, butik, nyckel, mangd, enhet) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                       (purchase_id, when, name, price, store, key, amount or None, unit if amount else None))
         return purchase_id
 
     def remove_purchase(self, purchase_id):
         with self.db() as db:
             db.execute("DELETE FROM kop WHERE id = ?", (purchase_id,))
+
+    def last_prices(self):
+        """Det senaste köpet per vara och enhet, av dem där mängden är känd."""
+        found = {}
+        for row in self.purchases():
+            if row["nyckel"] and row["mangd"]:
+                found.setdefault((row["nyckel"], row["enhet"]), row)
+        return found
+
+    # Det som har slängts
+
+    def waste(self):
+        with self.db() as db:
+            return [dict(row) for row in db.execute("SELECT * FROM slangt ORDER BY datum DESC, id DESC")]
+
+    def add_waste(self, when, name, amount, unit, price):
+        with self.db() as db:
+            db.execute("INSERT INTO slangt (datum, vara, mangd, enhet, pris) VALUES (?, ?, ?, ?, ?)",
+                       (when, name, amount, unit, price))
+
+    def remove_waste(self, waste_id):
+        with self.db() as db:
+            db.execute("DELETE FROM slangt WHERE id = ?", (waste_id,))
 
     # Favoritrecept
 

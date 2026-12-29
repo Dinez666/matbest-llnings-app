@@ -36,7 +36,10 @@ def routes(app, t, page):
 
     @app.get("/recept")
     def show_recipes(request: Request):
-        return page(request, "recept.html", favorites=lager.favorites(),
+        rows = t.pantry.all()
+        favorites = [{**dish, "lage": t.pantry.lacking(dish, rows)} for dish in lager.favorites()]
+        favorites.sort(key=lambda dish: len(dish["lage"]["saknas"]))  # Det som går att laga nu står först.
+        return page(request, "recept.html", favorites=favorites,
                     disliked=[v for v in lager.verdicts() if not v["gott"]], mealie=t.mealie.ready)
 
     # Recept från Mealie
@@ -95,7 +98,7 @@ def routes(app, t, page):
         if not dish:
             raise HTTPException(404)
         return page(request, "ratt.html", dish=dish, label=_("Favorit"), slot=None, favorite=True, others=[],
-                    cook_path=f"/recept/{favorite_id}/laga",
+                    cook_path=f"/recept/{favorite_id}/laga", lacking=t.pantry.lacking(dish, t.pantry.all()),
                     breaks=planering.rule_breaks(dish, t.family() or installningar.DEFAULTS))
 
     @app.post("/recept/{favorite_id}/ta-bort")

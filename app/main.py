@@ -11,12 +11,12 @@ from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as HttpError
 
 from . import kopior, logg
-from .sidor import erbjudanden, inkop, installningar, konton, kopplingar, kostnad, listor, recept, skafferi, vecka
+from .sidor import erbjudanden, inkop, installningar, konton, kopplingar, kostnad, listor, matlador, recept, skafferi, vecka
 from .sidor.gemensamt import STATIC, Sida, go
 from .sprak import _
 from .tjanster import Tjanster
 
-AREAS = (konton, installningar, kopplingar, erbjudanden, vecka, recept, inkop, skafferi, listor, kostnad)
+AREAS = (konton, installningar, kopplingar, erbjudanden, vecka, recept, inkop, skafferi, listor, kostnad, matlador)
 OPEN_PATHS = ("/logga-in", "/start", "/halsa")
 CSP = "default-src 'self'; base-uri 'none'; object-src 'none'; form-action 'self'; frame-ancestors 'none'"
 
@@ -30,14 +30,14 @@ def create_app(*args, **options):
     async def lifespan(app):
         stop = threading.Event()
         for work, details in ((t.prefetch.loop, (stop, t.calendar.entries, lambda: job.running)),
-                              (kopior.loop, (stop, t.lager.path))):
+                              (kopior.loop, (stop, t.lager.path)), (t.boxes.loop, (stop, t.notices))):
             threading.Thread(target=work, args=details, daemon=True).start()
         yield
         stop.set()
 
     logg.protect()
     app = FastAPI(title="Matbeställning", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
-    app.state.jobb = job
+    app.state.jobb, app.state.tjanster = job, t
     app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
     @app.middleware("http")

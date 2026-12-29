@@ -8,7 +8,7 @@ from urllib.parse import urlsplit
 
 from . import allergier, butiker, sprak
 from .installningar import ALLERGENS
-from .skafferi import ENOUGH, compare
+from .skafferi import ENOUGH, compare, identify
 from .sprak import _
 
 NEUTRAL = {"klass", "sverige", "svensk", "svenskt", "svenska", "eko", "ekologisk", "ekologiska", "import", "ca", "st",
@@ -18,6 +18,7 @@ IRREGULAR = {"morötter": "morot", "rödbetor": "rödbeta", "nötter": "nöt", "
              "nødder": "nød", "hk": "hakket"}
 SHOP_SITES = {"www.willys.se", "www.coop.se", "www.hemkop.se", "handlaprivatkund.ica.se", "www.citygross.se"}
 STOCK_WEEKS = 3
+NOTICEABLE = 0.05  # Så stor del måste priset ha ändrats för att listan ska säga till.
 # Ingredienser som butiken skriver på ett annat sätt.
 SHOP_NAMES = {"mjölk": "mellanmjölk", "laktosfri mjölk": "laktosfri mjölkdryck", "smör": "smör normalsaltat",
               "köttfärs": "nötfärs", "bananer": "banan",
@@ -248,6 +249,29 @@ def dish_costs(dishes, items):
     costs = {dish["plats"]: sum(prices.get(_key(p["vara"], p["enhet"]), 0) * p["mangd"] for p in dish["ingredienser"])
              for dish in dishes}
     return {slot: cost for slot, cost in costs.items() if cost}
+
+
+def dish_lacking(dish, items):
+    """Det som saknas till en rätt i veckan, enligt bockarna på inköpslistan. kolla är basvaror som ingen har svarat om."""
+    rows, lacking = {_key(i["name"], i["unit"]): i for i in items if "unit" in i}, {"saknas": [], "kolla": []}
+    for part in dish["ingredienser"]:
+        item = rows.get(_key(part["vara"], part["enhet"]))
+        if item and not item["done"] and not item.get("home"):
+            lacking["kolla" if item.get("pantry") else "saknas"].append(part["vara"])
+    return lacking
+
+
+def note_last_price(items, last):
+    """Märker varor vars pris har ändrats märkbart. last är det senaste köpet per vara och enhet."""
+    for item in items:
+        product = next(iter(item.get("products") or []), {})
+        before = last.get((identify(item["name"])[0], item.get("unit")))
+        if item["done"] or not before or not product.get("size") or not product.get("price"):
+            continue
+        price = before["pris"] / before["mangd"] * product["size"] * product["count"]
+        if abs(product["price"] - price) >= price * NOTICEABLE:
+            item["sist"] = {"pris": price, "datum": before["datum"], "nyckel": before["nyckel"],
+                            "dyrare": product["price"] > price}
 
 
 def warnings_text(hits):

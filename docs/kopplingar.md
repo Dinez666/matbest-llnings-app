@@ -78,6 +78,22 @@ Appen använder en webhook och ingen nyckel till Home Assistant, eftersom en nyc
 ger tillgång till hela hemmet. Koden i automationen kan bara ändra den här listan,
 och bara från hemmanätet.
 
+## Notiser i mobilen
+
+Appen kan säga till i mobilen när en matlåda har legat i frysen i 3 månader. Notisen
+skickas genom [Home Assistants app](https://companion.home-assistant.io), som behöver
+vara installerad och inloggad i mobilen.
+
+1. Fyll i adressen till Home Assistant och mobilens namn under Kopplingar, till exempel
+   `notify.mobile_app_min_mobil`. Namnet står under Utvecklarverktyg, Åtgärder. Skriv ett
+   komma mellan om ni är flera.
+2. Skapa en tom automation i Home Assistant, välj Redigera i YAML och klistra in
+   texten som appen visar.
+3. Tryck på **Skicka en testnotis**.
+
+Kommer ingen notis, kontrollera att automationen är påslagen och att namnet stämmer. Home
+Assistant svarar likadant även när automationen saknas, så appen kan inte se felet.
+
 ## Mealie
 
 Fyll i adressen och en nyckel från Mealie under Kopplingar. När en

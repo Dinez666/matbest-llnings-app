@@ -4,10 +4,10 @@ import json
 import re
 from datetime import date, timedelta
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 from . import allergier, butiker, sprak
-from .ai import OgiltigtSvar
+from .ai import AiFel, OgiltigtSvar
 from .installningar import ALLERGENS, EQUIPMENT, EU_ALLERGENS, MEALS, avoided
 from .lander import LANDER
 from .sprak import _
@@ -36,7 +36,7 @@ Regler:
 
 Fält för varje ingrediens:
 - vara: varans allmänna namn i en {shop} matbutik, utan märke och mängd, till exempel {examples}. Skriv samma vara likadant i alla rätter.
-- mangd och enhet: hur mycket som går åt, i den enhet varan säljs i. Fasta varor, även grönsaker, i g. Vätskor i ml. Ägg och liknande i st.
+- mangd och enhet: hur mycket som går åt, i den enhet varan säljs i. Fasta varor, även grönsaker, i g. Vätskor i ml. Ägg och liknande i st. Aldrig 0, inte heller efter smak.
 - mangdtext: mängden som den står i receptet, till exempel "3 dl" eller "2 gula lökar".
 - allergener: de allergener i listan som varan innehåller eller brukar innehålla. Tom lista om inga.
 - basvara: true för sådant de flesta har hemma, som salt, peppar, olja, socker och torkade kryddor. Annars false."""  # noqa: E501
@@ -72,6 +72,12 @@ class Ingrediens(BaseModel):
     allergener: list[str]
     basvara: bool
 
+    @field_validator("mangd", mode="before")
+    @classmethod
+    def _some(cls, value):
+        """Salt efter smak får ofta mängden 0. Det ska inte fälla hela rätten."""
+        return value or 1
+
 
 class Ratt(BaseModel):
     model_config = ConfigDict(extra="ignore")
@@ -82,6 +88,11 @@ class Ratt(BaseModel):
     utrustning: list[str]
     ingredienser: list[Ingrediens] = Field(min_length=1, max_length=40)
     steg: list[str] = Field(min_length=1, max_length=30)
+
+    @field_validator("beskrivning", mode="before")
+    @classmethod
+    def _short(cls, value):
+        return value[:400] if isinstance(value, str) else value
 
 
 def object_schema(**properties):
@@ -285,33 +296,46 @@ def needs_approval(dish, settings, approved):
 
 def suggest(ai, settings, slots, rows, avoid_titles, favorites, wish="", progress=lambda text: None,
             disliked=(), price_lines=()):
-    """En godkänd rätt per plats. Kastar AiFel om AI:n inte klarar reglerna."""
-    offers = offer_lines(rows, OFFER_LIMIT.get(ai.config()["provider"], DEFAULT_OFFER_LIMIT))
+    """En godkänd rätt per plats. Kastar AiFel om AI:n inte klarar alla, med rätterna som blev klara i dishes."""
     done = {}
+    try:
+        _fill(done, ai, settings, slots, rows, avoid_titles, favorites, wish, progress, disliked, price_lines)
+    except AiFel as error:
+        error.dishes = [done[slot] for slot in slots if slot in done]
+        raise
+    return [done[slot] for slot in slots]
+
+
+def _fill(done, ai, settings, slots, rows, avoid_titles, favorites, wish, progress, disliked, price_lines):
+    """Lägger rätterna i done, efter plats."""
+    offers = offer_lines(rows, OFFER_LIMIT.get(ai.config()["provider"], DEFAULT_OFFER_LIMIT))
     for start in range(0, len(slots), BATCH):
-        missing, problems = slots[start:start + BATCH], []
+        missing, problems, details = slots[start:start + BATCH], [], []
         for attempt in range(ATTEMPTS):
             progress(_("Föreslår rätter, {done} av {total} klara", done=len(done), total=len(slots)))
             titles = avoid_titles + [dish["titel"] for dish in done.values()]
-            prompt = build_prompt(settings, missing, offers, titles, favorites, wish, problems, disliked, price_lines)
+            wrong = list(dict.fromkeys([*problems, *details]))
+            prompt = build_prompt(settings, missing, offers, titles, favorites, wish, wrong, disliked, price_lines)
             try:
                 answer = ai.ask(system(settings.get("land", "se")), prompt, schema(missing, settings["equipment"]))
                 dishes = answer["ratter"]
                 if not isinstance(dishes, list):
                     raise TypeError
             except (KeyError, TypeError):
-                problems = [_("Svaret följde inte formatet.")]
+                problems, details = [_("Svaret följde inte formatet.")], []
                 continue
             except OgiltigtSvar as error:
-                problems = [str(error)]
+                problems, details = [str(error)], []
                 continue
-            problems = []
+            problems, details = [], []
             used = {title.lower() for title in titles}
             for raw in dishes:
                 try:
                     dish = Ratt.model_validate(raw).model_dump()
-                except ValidationError:
+                except ValidationError as error:
                     problems.append(_("En rätt följde inte formatet."))
+                    # AI:n får veta vad som var fel. Annars gör den lätt om samma sak.
+                    details += [f"{'.'.join(map(str, e['loc']))}: {e['msg']}" for e in error.errors()[:3]]
                     continue
                 if dish["plats"] not in missing or dish["plats"] in done:
                     continue
@@ -333,7 +357,6 @@ def suggest(ai, settings, slots, rows, avoid_titles, favorites, wish="", progres
         else:
             reason = " " + _("Senaste problemet: {problem}.", problem=problems[0].rstrip(".")) if problems else ""
             raise OgiltigtSvar(_("AI:n hittade inte rätter som klarar alla regler på {count} försök.", count=ATTEMPTS) + reason)
-    return [done[slot] for slot in slots]
 
 
 def fingerprint(settings):

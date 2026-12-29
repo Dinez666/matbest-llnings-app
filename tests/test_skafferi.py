@@ -37,9 +37,19 @@ def test_same_staple_with_other_words(name, key):
     assert identify(name)[0] == key
 
 
-@pytest.mark.parametrize("name", ["glutenfri pasta", "färsk pasta", "gris", "tomatpuré", "vitlök", "paprika"])
+@pytest.mark.parametrize("name", ["glutenfri pasta", "färsk pasta", "gris", "tomatpuré", "vitlök", "paprika", "tonfisk i olja",
+                                  "soltorkade tomater i olja", "tun i olie", "sill i senap", "äppelmos utan socker"])
 def test_different_things_are_kept_apart(name):
-    assert identify(name)[0] not in {"pasta", "ris", "peppar"}
+    assert identify(name)[0] not in {"pasta", "ris", "peppar", "olja", "senap", "socker"}
+
+
+def test_tuna_in_oil_is_bought_even_with_oil_at_home(client, app, lager, fake_ai, monkeypatch):
+    monkeypatch.setitem(PRODUCTS, "tonfisk i olja", [product("77", "Tonfisk i olja", 20, 185)])
+    prepare(client)
+    client.post("/skafferi", data={"vara": "Olja"})
+    week(client, app, fake_ai, ingredient("tonfisk i olja", 185), ingredient("olja till stekning", 20, "ml"))
+    tuna = item(lager, "tonfisk i olja")
+    assert not tuna["home"] and tuna["products"][0]["name"] == "Tonfisk i olja" and item(lager, "olja till stekning")["home"]
 
 
 def test_only_dry_goods_are_durable():

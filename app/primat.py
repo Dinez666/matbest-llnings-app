@@ -65,11 +65,15 @@ class Primat:
             response = self.http.request(method, path, headers={"Authorization": f"Bearer {key}"}, **content)
         except httpx.HTTPError:
             raise PrimatError(_("Det gick inte att nå Primat. Kontrollera internetanslutningen.")) from None
-        if response.is_success:
-            return response.json()
         try:
-            code = response.json()["error"]["code"]
-        except (ValueError, KeyError, TypeError):
+            body = response.json()
+        except ValueError:  # Till exempel en webbsida om underhåll, som också kan ha statusen 200.
+            body = None
+        if response.is_success and isinstance(body, dict):
+            return body
+        try:
+            code = body["error"]["code"]
+        except (KeyError, TypeError):
             code = ""
         if code == "place_not_found":
             return None

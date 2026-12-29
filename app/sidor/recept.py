@@ -10,7 +10,7 @@ from ..kalender import plan_dates, plan_entries
 from ..mealie import MealieFel
 from ..skafferi import today
 from ..sprak import _
-from .gemensamt import PLANNER, go
+from .gemensamt import PLANNER, begin, go
 
 PLAN_AHEAD = 14  # Så många dagar framåt går det att lägga in ett recept från Mealie.
 
@@ -82,7 +82,7 @@ def routes(app, t, page):
         if till not in {place["varde"] for place in places()} or not settings or not t.mealie.ready:
             raise HTTPException(422)
         day, meal = till.split("/")
-        t.job.start(_("Hämtar receptet från Mealie"), t.week.from_mealie, settings, slug, date.fromisoformat(day), meal)
+        begin(t.job, _("Hämtar receptet från Mealie"), t.week.from_mealie, settings, slug, date.fromisoformat(day), meal)
         return go("/")
 
     @app.get("/recept/{favorite_id}/laga")

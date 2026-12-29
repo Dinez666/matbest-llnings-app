@@ -2,10 +2,10 @@ from datetime import date, datetime, timedelta, timezone
 
 import pytest
 
-from app import planering
+from app import inkop, planering
 from app.primat import REGLER
 from app.prisdata import Prisdata, Varusok, with_offers
-from tests.conftest import dish, offer, wait
+from tests.conftest import dish, offer, product, wait
 from tests.test_mat import plan, prepare
 
 
@@ -162,6 +162,23 @@ def test_searches_are_reused_with_current_campaign_prices(lager):
     lager.set("sok:x", saved)
     Varusok(lager, primat, "x")("nötfärs")
     assert primat.calls == 2
+
+
+@pytest.mark.parametrize("campaign, one, two", [
+    ({"offer_price": 39.9, "offer_label": "39:90/st"}, 39.9, 79.8),
+    ({"offer_price": 45, "offer_label": "2 för 90"}, 60, 90),
+    ({"offer_price": 45, "offer_label": "2 för 90", "multi_price": 45, "multi_count": 2}, 60, 90),
+    ({"offer_price": 50, "offer_label": "Medlemspris", "member_price": 50}, 50, 100),
+    ({"offer_price": 70, "offer_label": "Alltid bra pris"}, 60, 120)])
+def test_a_campaign_can_be_only_a_price_and_a_text(campaign, one, two):
+    """Så skriver Primat ofta kampanjer i butiker där bara erbjudandena finns."""
+    row, now = product("1", "Blandfärs", 60), datetime.now(timezone.utc)
+    offers = {"1": {"price": 60, "member_price": None, "multi_price": None, "multi_count": None, **campaign}}
+    for found in (with_offers(row, offers, now), with_offers({**row, "prices": {**row["prices"], "offer": {
+            "price": campaign["offer_price"], "label": campaign["offer_label"], "valid_until": days(2)}}}, {}, now)):
+        if "member_price" in campaign or "multi_price" in campaign:
+            found = with_offers(row, offers, now)
+        assert inkop.purchase(found, 500, "g")["price"] == one and inkop.purchase(found, 1000, "g")["price"] == two
 
 
 def test_only_admins_fetch_offers_by_hand(client, member, fake):

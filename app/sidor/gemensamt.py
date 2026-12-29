@@ -47,6 +47,12 @@ ADMIN = [Depends(require_admin)]  # Kopplingar, nycklar, AI och uppstartsguiden,
 PLANNER = [Depends(require_planner)]  # Allt annat som en familjemedlem inte får.
 
 
+def begin(job, *args):
+    """Startar ett arbete i bakgrunden. Pågår något annat får den som tryckte veta det."""
+    if not job.start(*args):
+        raise HTTPException(409)
+
+
 def amount(text):
     """Ett tal som "200" eller "2,5", eller None om fältet är tomt."""
     text = text.replace(" ", "").replace("\u00a0", "").replace(",", ".")
@@ -62,6 +68,12 @@ def amount(text):
 def kronor(value):
     text = f"{value:.2f}".removesuffix(".00")
     return (text.replace(".", ":") if sprak.current() == "sv" else sprak.number(text)) + " kr"
+
+
+def field(value):
+    """Mängden i ett formulär. Små mängder behåller decimalerna, annars sparas en halv citron som 0 och försvinner."""
+    text = f"{value or 0:.0f}" if (value or 0) >= 100 else f"{value or 0:.3f}".rstrip("0").rstrip(".")
+    return "" if text == "0" else sprak.number(text)
 
 
 def date_text(value):
@@ -126,7 +138,7 @@ class Sida:
         self.templates.env.filters.update(
             kronor=kronor, datum=date_text, datum_sist=last_day, tid=time_text, om_dagar=days_text, behov=inkop.need_text,
             rad=inkop.item_text, ungefar=rounded, dag=day_text, manad=month_text,
-            varning=inkop.warnings_text, decimal=sprak.number, _t=_)
+            varning=inkop.warnings_text, decimal=sprak.number, falt=field, _t=_)
         self.templates.env.globals.update(
             _=_, LANG=sprak.current, LANGUAGES=sprak.LANGUAGES, JS=lambda: {text: _(text) for text in SCRIPT_TEXTS},
             CHAINS=CHAINS, SHOPS=CHAINS | prej.CHAINS | prej.OFFERS_ONLY, LANDER=LANDER, land_of=of,

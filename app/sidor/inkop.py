@@ -1,5 +1,7 @@
 """Inköpslistan och sidan för att beställa på nätet."""
 
+import threading
+
 from fastapi import Form, HTTPException, Request
 from fastapi.responses import JSONResponse
 
@@ -14,6 +16,7 @@ from .listor import saved_lists
 
 def routes(app, t, page):
     lager, pantry = t.lager, t.pantry
+    ticking = threading.RLock()  # En bock i taget, så att ett snabbt ångrat tryck ser köpet som det ska ta bort.
 
     def get_item(item_id):
         item = next((i for i in lager.shopping() if i["id"] == item_id), None)
@@ -23,7 +26,7 @@ def routes(app, t, page):
 
     def list_store():
         """Butiken som listan gäller, även om familjen har bytt butik sedan dess."""
-        return lager.value("inkopsinfo", {}).get("nyckel") or t.store()["key"]
+        return lager.value("inkopsinfo", {}).get("nyckel") or (t.store() or {}).get("key")
 
     def allergens():
         return (t.family() or installningar.DEFAULTS)["allergens"]
@@ -96,37 +99,43 @@ def routes(app, t, page):
         lager.remove_shopping(item_id)
         return go("/inkop")
 
-    def check(item, done, name):
+    def check(item_id, done, name):
         """Bockar av varan, eller ångrar det. Basvaror följer med till skafferiet. Returnerar om bocken ändrades."""
-        changed = lager.check_shopping(item["id"], done, name)
-        if not changed:
-            return False
-        product = next(iter(item.get("products") or []), {})
-        if done and product.get("price"):
-            bought = lager.add_purchase(today().isoformat(), product["name"], product["price"],
-                                        lager.value("inkopsinfo", {}).get("butik") or "", identify(item["name"])[0],
-                                        (product.get("size") or 0) * product.get("count", 0), item.get("unit"))
-            lager.update_shopping(item["id"], {"purchase": bought})
-        elif item.get("purchase"):
-            lager.remove_purchase(item["purchase"])
-        if item.get("staple"):
-            pantry.bought(item["name"], (product.get("size") or 0) * product.get("count", 0), item["unit"], undo=not done)
-        elif not item["manual"]:
-            pantry.note_rest(item, done)
-        return True
+        with ticking:
+            if not lager.check_shopping(item_id, done, name):
+                return False
+            item = get_item(item_id)
+            product, staple = next(iter(item.get("products") or []), {}), item.get("staple")
+            key, size = identify(item["name"])[0], (product.get("size") or 0) * product.get("count", 0)
+            if done:
+                # Det som ändras sparas på varan, för den kan ha bytts innan någon ångrar bocken.
+                bought = product.get("price") and lager.add_purchase(
+                    today().isoformat(), product["name"], product["price"],
+                    lager.value("inkopsinfo", {}).get("butik") or "", key, size, item.get("unit"))
+                stocked = pantry.bought(item["name"], size, item["unit"]) if staple else None
+                lager.update_shopping(item_id, {"purchase": bought, "stocked": stocked})
+            else:
+                lager.remove_purchase(item.get("purchase"))
+                if staple:
+                    # Det som bockades av i en äldre version saknar stocked.
+                    old = {"nyckel": key, "mangd": size, "enhet": item["unit"]} if size else {"nyckel": key, "fore": None}
+                    pantry.take_back(item.get("stocked", old))
+            if not staple and not item["manual"]:
+                pantry.note_rest(item, done)
+            return True
 
     @app.post("/inkop/alla-klara")
     def check_all(request: Request, vara: list[int] = Form([]), klar: int = Form(0)):
         """Gäller bara varorna som syntes på sidan, inte det som någon annan just har lagt till."""
         changed = [i["id"] for i in lager.shopping() if i["id"] in vara and not i.get("pantry")
-                   and check(i, bool(klar), request.state.user["namn"])]
+                   and check(i["id"], bool(klar), request.state.user["namn"])]
         if not klar:
             return go("/inkop")
         return list_page(request, notice=_("Allt är avbockat."), undo=changed)
 
     @app.post("/inkop/{item_id}/klar")
     def check_item(request: Request, item_id: int, klar: int = Form(0), fran: str = Form("")):
-        check(get_item(item_id), bool(klar), request.state.user["namn"])
+        check(get_item(item_id)["id"], bool(klar), request.state.user["namn"])
         return go("/bestall" if fran == "bestall" else "/inkop")
 
     @app.post("/inkop/{item_id}/hemma")
@@ -153,10 +162,12 @@ def routes(app, t, page):
             # Det som alltid ska finnas hemma köps utöver veckans behov.
             if item.get("always") and item["need"] != item["always"]:
                 item["missing"] += item["always"]
-            search = Varusok(lager, t.source(store_key), store_key)
-            inkop.find_products(item, t.family(), search, lager.value("varuval", {}).get(store_key, {}))
-            search.save()
-            t.labels.check_now(item, allergens())
+            if store_key:
+                search = Varusok(lager, t.source(store_key), store_key)
+                inkop.find_products(item, t.family() or installningar.DEFAULTS, search,
+                                    lager.value("varuval", {}).get(store_key, {}))
+                search.save()
+                t.labels.check_now(item, allergens())
         lager.update_shopping(item_id, {"pantry": item["home"], "staple": True, "home": item["home"], "have": item["have"],
                                         "missing": item["missing"], "products": item.get("products", []),
                                         "searched": item.get("searched", False)})
@@ -175,11 +186,17 @@ def routes(app, t, page):
 
     @app.post("/inkop/{item_id}/byt")
     def swap_product(item_id: int, produkt: str = Form("")):
-        item = get_item(item_id)
-        if not any(p["id"] == produkt for p in item.get("products", [])):
-            raise HTTPException(404)
-        item["products"] = sorted(item["products"], key=lambda p: p["id"] != produkt)
-        lager.update_shopping(item_id, {"products": item["products"]})
+        with ticking:
+            item = get_item(item_id)
+            if not any(p["id"] == produkt for p in item.get("products", [])):
+                raise HTTPException(404)
+            item["products"] = sorted(item["products"], key=lambda p: p["id"] != produkt)
+            # Är varan redan avbockad var det den nya som köptes, så kostnaden och skafferiet görs om.
+            if item["done"]:
+                check(item_id, False, None)
+            lager.update_shopping(item_id, {"products": item["products"]})
+            if item["done"]:
+                check(item_id, True, item["done_by"])
         t.labels.check_now(item, allergens())
         choices = lager.value("varuval", {})
         choices.setdefault(list_store(), {})[item["name"].lower()] = produkt

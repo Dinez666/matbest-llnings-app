@@ -5,7 +5,7 @@ import re
 from pydantic import ValidationError
 
 from . import allergier, planering, recept
-from .ai import OgiltigtSvar
+from .ai import AiFel, OgiltigtSvar
 from .installningar import EQUIPMENT, EU_ALLERGENS, MEALS, avoided
 from .sprak import _
 
@@ -23,7 +23,7 @@ INTERPRET = """Du översätter ingredienslistor från svenska recept till varor 
 Varje ingrediensrad har ett nummer. Alla rader ska finnas med i svaret. En rad med flera varor blir flera ingredienser med samma nummer.
 - rad: radens nummer.
 - vara: varans allmänna namn i butiken, utan märke och mängd, till exempel "gul lök" eller "krossade tomater". Välj den första varan om raden säger "eller".
-- mangd och enhet: hur mycket som går åt, omräknat till det antal portioner som efterfrågas, i den enhet varan säljs i. Fasta varor, även grönsaker, i g. Vätskor i ml. Ägg och liknande i st.
+- mangd och enhet: hur mycket som går åt, omräknat till det antal portioner som efterfrågas, i den enhet varan säljs i. Fasta varor, även grönsaker, i g. Vätskor i ml. Ägg och liknande i st. Aldrig 0, inte heller efter smak.
 - mangdtext: samma omräknade mängd som man skriver den i ett recept, till exempel "3 dl".
 - allergener: de allergener i listan som varan innehåller eller brukar innehålla. Tom lista om inga.
 - basvara: true för sådant de flesta har hemma, som salt, peppar, olja, socker och torkade kryddor. Annars false.
@@ -141,8 +141,19 @@ def _words(rows, wish):
 
 def suggest(ai, sites, source, settings, slots, rows, avoid, wish="", progress=lambda text: None, disliked=()):
     """Rätter per plats från sajterna. En plats saknas i svaret om inget recept klarade reglerna."""
+    done = {}
+    try:
+        _fill(done, ai, sites, source, settings, slots, rows, avoid, wish, progress, disliked)
+    except AiFel:
+        if not done:  # Det som redan är klart ska inte gå förlorat.
+            raise
+    return done
+
+
+def _fill(done, ai, sites, source, settings, slots, rows, avoid, wish, progress, disliked):
+    """Lägger rätterna i done, efter plats."""
     offers = planering.offer_lines(rows, 60)
-    done, seen, words = {}, set(), _words(rows, " ".join([wish, *settings.get("at_upp", ())]))
+    seen, words = set(), _words(rows, " ".join([wish, *settings.get("at_upp", ())]))
     for _attempt in range(ATTEMPTS):
         missing = [slot for slot in slots if slot not in done]
         if not missing:
@@ -172,4 +183,3 @@ def suggest(ai, sites, source, settings, slots, rows, avoid, wish="", progress=l
             for slot, dish in _interpret(ai, settings, batch).items():
                 if dish and not planering.rule_breaks(dish, settings):
                     done[slot] = dish
-    return done

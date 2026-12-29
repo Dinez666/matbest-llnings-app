@@ -1,5 +1,6 @@
 """Sparar det som hämtas från Primat och Prej, så att så lite som möjligt av dagskvoten går åt."""
 
+import re
 import threading
 from datetime import datetime, timedelta, timezone
 
@@ -25,6 +26,17 @@ def current(rows, now=None):
     return [row for row in rows or [] if not _expired(row.get("offer_valid_until"), now)]
 
 
+def _campaign(prices, price, label):
+    """Kampanjen står ibland bara som ett pris och en text. Då säger texten hur många man måste köpa: "2 för 33 kr"."""
+    several = any((prices.get(name) or {}).get("quantity") for name in ("multiprice", "member_multiprice"))
+    if not price or prices.get("member") or several:
+        return prices
+    count = re.search(r"\b(\d+) ?(?:st)? ?(?:för|for)\b", (label or "").lower())
+    if count and int(count[1]) > 1:
+        return {**prices, "multiprice": {"price": price, "quantity": int(count[1])}}
+    return {**prices, "regular": min(filter(None, (prices.get("regular"), price)))}
+
+
 def with_offers(row, offers, now):
     """En sparad vara med dagens kampanjpris, taget från de sparade erbjudandena."""
     prices, offer = row.get("prices") or {}, offers.get(row["product_id"])
@@ -33,8 +45,11 @@ def with_offers(row, offers, now):
                   "multiprice": {"price": offer.get("multi_price"), "quantity": offer.get("multi_count")},
                   "member_multiprice": {"price": offer.get("member_multi_price"),
                                         "quantity": offer.get("member_multi_count")}}
+        prices = _campaign(prices, offer.get("offer_price"), offer.get("offer_label"))
     elif _expired((prices.get("offer") or {}).get("valid_until"), now):
         prices = {**prices, "member": None, "multiprice": None, "member_multiprice": None, "offer": None}
+    elif prices.get("offer"):
+        prices = _campaign(prices, prices["offer"].get("price"), prices["offer"].get("label"))
     label = offer.get("offer_label") if offer else (prices.get("offer") or {}).get("label")
     return {**row, "prices": prices, "campaign": label or bool(offer)}
 

@@ -1,12 +1,14 @@
 """Dagarna i kalendern, matlådor till lunchen dagen efter och det som redan är planerat."""
 
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 
 import pytest
 
 from app import planering
 from app.kalender import Kalender, plan_dates, with_boxes
-from tests.conftest import START, TODAY, dish, wait
+from tests.conftest import START, TODAY, dish, ingredient, wait
 from tests.test_mat import FAMILY, plan, prepare
 
 
@@ -99,3 +101,88 @@ def test_calendar_suggests_the_next_free_days(client, app):
     text = client.get("/").text
     picked = [part.split('"')[0] for part in text.split('name="dag" value="')[1:] if "checked" in part.split(">")[0]]
     assert picked == [(TODAY + timedelta(days=n)).isoformat() for n in (2, 3)] and "har redan mat" in text
+
+
+def test_finished_dishes_are_kept_when_the_ai_gives_up(client, app, lager, fake_ai):
+    """Tio dagar är två frågor till AI:n. Den andra går inte att använda."""
+    prepare(client)
+    plan(client, app, dag=[day(9)])
+    approve(client, app)
+    bad = [dish("8-middag", "Ett", utrustning="ugn")]
+    fake_ai.answers = [[dish(f"{n}-middag", f"Rätt {n}") for n in range(1, 8)], bad, bad, bad]
+    error = plan(client, app, dag=[day(n) for n in range(1, 11)])
+    assert "Bara 7 av 10 måltider blev klara." in error and error in client.get("/").text.replace("&#39;", "'")
+    assert slots(lager) == [f"{n}-middag" for n in range(1, 8)] and lager.value("plan")["dagar"] == list(range(1, 8))
+    approve(client, app)  # Dagen som blev utan förslag har kvar maten som redan var godkänd.
+    assert [e["datum"] for e in Kalender(lager).entries()] == [day(n) for n in (*range(1, 8), 9)]
+
+
+def test_nothing_is_saved_when_no_dish_is_finished(client, app, lager, fake_ai):
+    prepare(client)
+    fake_ai.answers = [[]] * 3
+    assert "AI:n hittade inte rätter" in plan(client, app) and not lager.value("plan")
+
+
+def test_the_ai_is_told_what_was_wrong(client, app, lager, fake_ai):
+    prepare(client, days="1")
+    fake_ai.answers = [[dish("1-middag", "Ett", steg=[])], [dish("1-middag", "Två")]]
+    assert plan(client, app) == "" and "- steg: List should have at least 1 item" in fake_ai.prompts[1]
+
+
+def test_salt_to_taste_does_not_stop_the_dish(client, app, lager, fake_ai):
+    prepare(client, days="1")
+    salt = ingredient("salt", 0, pantry=True)
+    fake_ai.answers = [[dish("1-middag", "Ett", ingredient("nötfärs"), salt, beskrivning="x" * 500)]]
+    assert plan(client, app) == ""
+    only, = lager.value("plan")["ratter"]
+    assert only["ingredienser"][1]["mangd"] == 1 and len(only["beskrivning"]) == 400
+
+
+def test_two_changes_at_once_are_both_kept(client, app, lager):
+    prepare(client)
+    plan(client, app)
+    week, plan_id = app.state.tjanster.week, lager.value("plan")["id"]
+
+    def rename(slot):
+        week.change(plan_id, lambda dishes: [{**d, "titel": "Bytt"} if d["plats"] == slot else d for d in dishes])
+
+    with ThreadPoolExecutor(2) as pool:
+        list(pool.map(rename, slots(lager)))
+    assert [d["titel"] for d in lager.value("plan")["ratter"]] == ["Bytt", "Bytt"]
+
+
+@pytest.fixture
+def busy(app):
+    """Ett arbete som pågår tills testet säger till."""
+    done = threading.Event()
+    assert app.state.jobb.start("Hämtar priser", done.wait)
+    yield done
+    done.set()
+    wait(app)
+
+
+def test_a_tap_during_other_work_is_explained(client, app, lager, fake_ai):
+    prepare(client)
+    plan(client, app)
+    approve(client, app)
+    done = threading.Event()
+    app.state.jobb.start("Hämtar priser", done.wait)
+    for path in ("/veckoplan/godkann", f"/maltid/{START}/middag/lagat", "/ratt/1-middag/byt", "/erbjudanden/i-forvag"):
+        response = client.post(path)
+        assert response.status_code == 409 and "Appen håller på med något annat." in response.text, path
+    done.set()
+    wait(app)
+    assert client.post(f"/maltid/{START}/middag/lagat").status_code == 200
+
+
+def test_the_same_tap_twice_is_one_job(client, app, lager, busy):
+    jobb = app.state.jobb
+    assert jobb.start("Hämtar priser", busy.wait) and not jobb.start("Annat", busy.is_set)
+
+
+def test_what_runs_out_during_other_work_is_added_afterwards(client, app, lager, busy):
+    client.post("/skafferi/alltid", data={"vara": "Pasta", "minst": "500", "enhet": "g"})
+    assert not lager.shopping()
+    busy.set()
+    wait(app)
+    assert [i["name"] for i in lager.shopping()] == ["Pasta"]

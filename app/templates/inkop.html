@@ -4,7 +4,7 @@
 {% from "_bock.html" import bock, allergener %}
 {% macro mangd(i, title) %}
 <details class="inre"><summary>{{ title }}</summary>
-  <form method="post" action="/inkop/{{ i.id }}/hemma" class="rad"><label>{{ _("Finns hemma, {unit}", unit=_(i.unit)) }} <input type="text" inputmode="decimal" name="mangd" value="{{ i.have | round | int if i.have else "" }}" pattern="[0-9 ]+([.,][0-9]+)?" required autocomplete="off"></label><button class="svag" aria-label="{{ _("Spara mängden {name}", name=i.name) }}">{{ _("Spara") }}</button></form>
+  <form method="post" action="/inkop/{{ i.id }}/hemma" class="rad"><label>{{ _("Finns hemma, {unit}", unit=_(i.unit)) }} <input type="text" inputmode="decimal" name="mangd" value="{{ i.have | falt }}" pattern="[0-9 ]+([.,][0-9]+)?" required autocomplete="off"></label><button class="svag" aria-label="{{ _("Spara mängden {name}", name=i.name) }}">{{ _("Spara") }}</button></form>
 </details>
 {% endmacro %}
 {% block content %}

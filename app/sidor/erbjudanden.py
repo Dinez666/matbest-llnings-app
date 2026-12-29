@@ -5,7 +5,7 @@ from fastapi import Request
 from .. import butiker
 from ..prisdata import current
 from ..sprak import _
-from .gemensamt import PLANNER, go
+from .gemensamt import PLANNER, begin, go
 
 
 def routes(app, t, page):
@@ -32,5 +32,5 @@ def routes(app, t, page):
     @app.post("/erbjudanden/i-forvag", dependencies=PLANNER)
     def fetch_ahead():
         if t.store():
-            t.job.start(_("Hämtar priser"), t.prefetch.run, t.job.progress)
+            begin(t.job, _("Hämtar priser"), t.prefetch.run, t.job.progress)
         return go("/erbjudanden")

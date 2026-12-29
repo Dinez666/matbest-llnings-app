@@ -2,6 +2,7 @@ import json
 from contextlib import contextmanager
 from types import SimpleNamespace
 
+import anthropic
 import httpx
 import pytest
 from fastapi.testclient import TestClient
@@ -89,6 +90,17 @@ def test_errors_are_explained_without_the_key(lager, status, text):
     with pytest.raises(AiFel, match=text) as error:
         http_ai(lager, {"OPENAI_API_KEY": "hemlig"}, {}, status=status).ask("s", "p", SCHEMA)
     assert "hemlig" not in str(error.value)
+
+
+def test_overload_in_the_middle_of_the_answer_is_temporary(lager):
+    """Svaret från Claude har redan börjat, så statusen är 200."""
+    def stream(**_request):
+        response = httpx.Response(200, request=httpx.Request("POST", "https://api.anthropic.com"))
+        raise anthropic.APIStatusError("Overloaded", response=response, body={"error": {"type": "overloaded_error"}})
+
+    client = SimpleNamespace(beta=SimpleNamespace(messages=SimpleNamespace(stream=stream)))
+    with pytest.raises(AiFel, match="tillfälligt"):
+        Ai(lager, {"ANTHROPIC_API_KEY": "x"}, claude_client=client).ask("s", "p", SCHEMA)
 
 
 def test_missing_key(lager):

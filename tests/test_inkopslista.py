@@ -237,3 +237,61 @@ def test_the_page_has_the_lines_to_copy(client, lager):
     assert 'data-rad="Kaffe &#34;mörk&#34; &lt;1 kg&gt;"' in page and "Kopiera listan" in page and "Allt inköpt" in page
     tick(client, lager, 'Kaffe "mörk" <1 kg>')
     assert "Allt inköpt" not in client.get("/inkop").text
+
+
+def test_own_items_that_are_bought_leave_with_the_week(client, app, fake_ai, lager):
+    prepare(client, days="1")
+    for name in ("Blöjor", "Kaffe"):
+        client.post("/inkop/lagg-till", data={"vara": name})
+    week(client, app, fake_ai, dish("1-middag", "Ett", ingredient("nötfärs")))
+    tick(client, lager, "Blöjor")
+    approve(client, app)  # Samma vecka igen. Då syns det fortfarande vad som är köpt.
+    assert find(lager, "Blöjor")["done"]
+    week(client, app, fake_ai, dish("1-middag", "Två", ingredient("nötfärs")))
+    assert [i["name"] for i in lager.shopping() if i["manual"]] == ["Kaffe"]
+
+
+@pytest.fixture
+def pasta(monkeypatch):
+    monkeypatch.setitem(PRODUCTS, "spaghetti", [product("9", "Spaghetti", 20), product("10", "Spaghetti Stor", 35, 1000)])
+
+
+def stock(lager):
+    return {row["nyckel"]: row["mangd"] for row in Skafferi(lager).all()}
+
+
+def test_a_swap_after_the_tick_changes_what_was_bought(client, app, fake_ai, lager, pasta):
+    prepare(client, days="1")
+    client.post("/skafferi/ny", data={"vara": "spaghetti", "mangd": "400", "enhet": "g", "plats": "skafferi"})
+    week(client, app, fake_ai, dish("1-middag", "Pasta", ingredient("spaghetti", 900)))
+    tick(client, lager, "spaghetti")
+    assert stock(lager) == {"pasta": 900}
+    client.post(f"/inkop/{find(lager, 'spaghetti')['id']}/byt", data={"produkt": "10"})
+    assert stock(lager) == {"pasta": 1400} and [(p["vara"], p["pris"]) for p in lager.purchases()] == [("Spaghetti Stor", 35)]
+    assert (find(lager, "spaghetti")["done"], find(lager, "spaghetti")["done_by"]) == (True, "Anna")
+    tick(client, lager, "spaghetti", 0)
+    assert stock(lager) == {"pasta": 400} and not lager.purchases()
+
+
+def test_an_undone_tick_leaves_what_was_already_home(client, app, fake_ai, lager, monkeypatch):
+    """Butiken säger inte hur mycket som är i förpackningen, så mängden blir okänd tills bocken ångras."""
+    monkeypatch.setitem(PRODUCTS, "krossade tomater", [product("6", "Krossade tomater", 10, None, None)])
+    prepare(client, days="1")
+    for amount, place in (("200", "skafferi"), ("300", "frys")):
+        client.post("/skafferi/ny", data={"vara": "krossade tomater", "mangd": amount, "enhet": "g", "plats": place})
+    before = stock(lager)
+    week(client, app, fake_ai, dish("1-middag", "Sås", ingredient("krossade tomater", 800)))
+    tick(client, lager, "krossade tomater")
+    assert stock(lager) == {**before, "krossade tomater": None}
+    tick(client, lager, "krossade tomater", 0)
+    assert stock(lager) == before
+
+
+def test_a_tick_from_an_older_version_can_be_undone(client, app, fake_ai, lager, pasta):
+    prepare(client, days="1")
+    week(client, app, fake_ai, dish("1-middag", "Pasta", ingredient("spaghetti", 900)))
+    tick(client, lager, "spaghetti")
+    with lager.db() as db:
+        db.execute("UPDATE inkop SET vara = json_remove(vara, '$.stocked')")
+    tick(client, lager, "spaghetti", 0)
+    assert not stock(lager)

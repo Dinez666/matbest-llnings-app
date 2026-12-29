@@ -141,12 +141,12 @@ class Lager:
         return [{**json.loads(r["vara"]), "id": r["id"], "done": bool(r["klar"]), "done_by": r["klar_av"],
                  "manual": bool(r["egen"])} for r in rows]
 
-    def replace_shopping(self, items):
-        """Byter ut veckans varor. Det familjen själv har skrivit upp ligger kvar."""
+    def replace_shopping(self, items, new_week=False):
+        """Byter ut veckans varor. Det familjen själv har skrivit upp ligger kvar, men i en ny vecka bara det som inte är köpt."""
         rows = [(json.dumps({key: value for key, value in item.items() if key not in ("done", "done_by")}, ensure_ascii=False),
                  int(item.get("done", False)), item.get("done_by")) for item in items]
         with self.db() as db:
-            db.execute("DELETE FROM inkop WHERE egen = 0")
+            db.execute("DELETE FROM inkop WHERE egen = 0 OR (klar = 1 AND ?)", (new_week,))
             db.executemany("INSERT INTO inkop (vara, klar, klar_av) VALUES (?, ?, ?)", rows)
 
     def add_items(self, items):

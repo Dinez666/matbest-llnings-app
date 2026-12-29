@@ -1,7 +1,9 @@
 """Kyl och frys, laga-läget, det som alltid ska finnas hemma, sparade listor, matkostnad och streckkoder."""
 
 import json
+import re
 import sqlite3
+from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 
 import httpx
@@ -14,6 +16,7 @@ from app.lager import Lager
 from app.main import create_app
 from app.mealie import Mealie, minutes
 from app.primat import Primat
+from app.sidor.gemensamt import field
 from app.skafferi import Skafferi
 from tests.conftest import PRODUCTS, START, TODAY, dish, ingredient, product, wait
 from tests.test_kopplingar import FakeMealie
@@ -99,6 +102,22 @@ def test_rows_can_be_moved_and_merged(client, pantry):
     assert put(client, " ").status_code == 422
 
 
+def test_half_a_lemon_is_still_there_after_a_new_date(client, pantry):
+    put(client, "citron", "0,5", "st")
+    form = re.search(r'action="/skafferi/mangd".*?</form>', client.get("/skafferi").text, re.DOTALL)[0]
+    fields = dict(re.findall(r'name="(nyckel|mangd|minst)" value="([^"]*)"', form))
+    assert fields["mangd"] == "0,5"
+    client.post("/skafferi/mangd", data={**fields, "enhet": "st", "plats": "kyl", "datum": str(TODAY + timedelta(days=9))})
+    row, = pantry.all()
+    assert (row["mangd"], row["bast_fore"]) == (0.5, str(TODAY + timedelta(days=9)))
+
+
+@pytest.mark.parametrize("value, text", [
+    (0.5, "0,5"), (1.5, "1,5"), (33.333, "33,333"), (499.6, "500"), (2, "2"), (10, "10"), (0, ""), (None, "")])
+def test_amounts_in_forms(value, text):
+    assert field(value) == text
+
+
 def test_leftovers_are_asked_about(client, app, lager, fake_ai, pantry):
     prepare(client)
     week(client, app, fake_ai, ingredient("nötfärs", 300))
@@ -145,6 +164,20 @@ def test_cooking_draws_from_the_pantry_once(client, member, app, lager, fake_ai,
     assert not any(i["name"] == "spaghetti" for i in lager.shopping()) and left(pantry, "pasta") == {"pasta": (700, 700)}
     week(client, app, fake_ai, ingredient("lax"))
     assert left(pantry, "pasta") == {"pasta": (700, 700)}
+
+
+def test_two_taps_at_once_draw_once(client, app, lager, pantry, fake_ai, pasta):
+    prepare(client)
+    put(client, "spaghetti", "2000", place="skafferi")
+    week(client, app, fake_ai, ingredient("spaghetti"))
+    t = app.state.tjanster
+    entry = next(e for e in t.calendar.entries() if e["datum"] == str(START))
+    with ThreadPoolExecutor(8) as pool:
+        for round_ in range(5):
+            list(pool.map(lambda _tap: t.pantry.cook(entry), range(8)))
+            assert left(pantry, "pasta") == {"pasta": (1500, 1500)}, round_
+            list(pool.map(lambda _tap: t.pantry.uncook(entry), range(8)))
+            assert left(pantry, "pasta") == {"pasta": (2000, 1500)}, round_
 
 
 def test_cooked_food_does_not_cover_another_dish(client, app, lager, fake_ai):

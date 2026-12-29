@@ -9,6 +9,7 @@ Att ett ord finns i WORDS räcker inte för att varan ska vara känd. Fiskpinnar
 """
 
 import re
+from functools import lru_cache
 
 from . import allergiord
 
@@ -66,6 +67,8 @@ UNSURE = re.compile(
     r"margarin|\w*skinka|\w*pastej|\w*soppa|\w*röra|\w*gratäng|\w*färdig\w*|curry(pasta|sås)|\w*ketchup|nudl\w*|"
     r"\w*nudlar|gnocchi|chorizo|salami|\w*müsli|granola|kebab\w*|glutenfri\w*)\b|"
     rf"\b(?:{allergiord.UNSURE})\b")
+# Råvaror som kan vara konserverade med något familjen undviker. De stoppas inte, men måste godkännas.
+SOMETIMES = {"sulfit": re.compile(rf"\b(?:{WORDS['kraftdjur']}|kokosfl(?:ingor|ager))\b")}
 
 KNOWN = set("""
 lök purjolök salladslök schalottenlök vitlök gräslök ramslök potatis sötpotatis morot palsternacka kålrot rödbeta
@@ -129,12 +132,56 @@ KNOWN_STEMS = {_stem(word) for word in KNOWN} | {"morött", "rödbet", "gulerød
 
 WITHOUT = r"\b\w+fri(?:a|tt|t|e)?\b|\b\w+[- ]free\b"  # Mjölkfri, laktosefrit och "gluten-free".
 
+# Orden som familjen skriver själv. Samma vara heter mandel och mandlar, morot och morötter, kartoffel och kartofler.
+SOUNDS = [(re.compile(ending), other) for ending, other in (
+    (r"([bdfgkmnpt])el$", r"\1l"), (r"([bdfgkmnpt])\1el$", r"\1l"),
+    (r"([bdfgkmnpt])l$", r"\1el"), (r"([bdfgkmnpt])l$", r"\1\1el"),
+    (r"ro([dt])$", r"rö\1"), (r"ro([dt])$", r"rø\1"), (r"r[öø]([dt])\1$", r"ro\1"), (r"(n[öø])([dt])\2$", r"\1\2"))]
+# Ord för en grupp av varor, och varor som ofta heter något annat i recepten.
+GROUPS = {
+    r"svamp\w*": "champi|kantarell|karljohan|portobello|shiitake|skivling|østershat|kejserhat|stensopp|murkl|tryffel|trøffel",
+    r"citrus\w*": "citron|lime|apelsin|appelsin|mandarin|clementin|klementin|satsuma|grapefru|pomelo|yuzu",
+    r"baljväxt\w*|bælgfrugt\w*": "bön|bønn|ärt|ært|lins|soja|jordnöt|jordnød|lupin|edamame|tofu|hummus|falafel",
+    r"stenfrukt\w*|stenfrugt\w*": "persik|fersken|nektarin|aprikos|abrikos|plommon|blomme|körsbär|kirsebær|mango",
+    r"kokosnö\w*|kokosnø\w*": "kokos",
+    r"räk(?:a|or)|reje?r?": "räk|rej|scampi",
+    r"gris(?:kött|ekød)?|fläsk(?:kött)?|svin(?:kött|ekød)?|flæsk": "gris|svin|fläsk|flæsk|bacon|skink|kassler|blandfärs|medister|"
+    "spareribs|revben|hamburgerryg|(?<!lamm)(?<!lamme)(?<!kalv)(?<!kalve)(?:karré|kotlett|kotelet)",
+    r"tomat\w*": "tomat|passata|ketchup",
+    r"majs\w*": "majs|maizena|polenta|popcorn|nacho",
+    r"a?gurka?": "gurk|agurk",
+    r"hummer|humrar": "humm|humr",
+    r"gås|gäss|gæs": "gås|gäss|gæs",
+    r"and|änder|ænder": "änder|ænder",
+    r"öl|øl": "(?:lätt|folk|mellan|stark|vete|ljus|jul|påsk|hvidt|malt|skibs)(?:öl|øl)|pilsner",
+}
+LETTER = r"[^\W\d_]"
+START = f"(?<!{LETTER})"
+PART = rf"(?:{START}|(?<={LETTER}{{3}})|(?<=\b(?:en|is|ko|ox|rå|te|öl|ål)))"  # Början av ett ord, eller av en del i jasminris.
+
+
+def _place(stem):
+    """Var stammen får stå. De korta finns inuti andra ord: ris i krispig, öl i vetemjöl och ål i kål."""
+    return stem if len(stem) > 4 else (PART if len(stem) > 2 else START) + stem
+
+
+@lru_cache(maxsize=200)
+def _own(words):
+    """Mönstret för det familjen har skrivit själv, till exempel "kiwi" eller "röd paprika", i alla böjningar."""
+    parts = []
+    for stem in map(_stem, re.findall(r"\w+", words)):
+        parts.append("|".join(map(_place, sorted({stem, *(ending.sub(other, stem) for ending, other in SOUNDS)}))))
+    if not parts:
+        return re.compile(r"(?!)")  # Bara skiljetecken. Det finns aldrig i en text.
+    groups = [f"{PART}(?:{others})" for pattern, others in GROUPS.items() if re.fullmatch(pattern, words)]
+    return re.compile("|".join([r"\w*\W+".join(f"(?:{part})" for part in parts), *groups]))
+
 
 def contains(text, allergens, other=()):
-    """Allergener och egna undantag som nämns i texten, bortsett från "utan ägg" och "mjölkfri"."""
-    text = re.sub(rf"\b(?:utan|ej|uden|uten|without)\s+\w+|{WITHOUT}", " ", text.lower())
+    """Allergener och egna ord som nämns i texten, bortsett från "utan ägg" och "mjölkfri". "Med eller utan" räknas."""
+    text = re.sub(rf"(?<!\beller )(?<!\bor )\b(?:utan|ej|uden|uten|without)\s+\w+|{WITHOUT}", " ", text.lower())
     found = [key for key in allergens if PATTERNS[key].search(text)]
-    return found + [word for word in other if _stem(word.lower()) in text]
+    return found + [word for word in other if _own(word.lower()).search(text)]
 
 
 def relevant(name, allergens):
@@ -154,7 +201,7 @@ def judge(name, allergens, other=(), declared=()):
     hits += [key for key in checked if key in declared and key not in hits]
     if hits:
         return "stopp", hits
-    if UNSURE.search(name.lower()):
+    if UNSURE.search(name.lower()) or any(key in SOMETIMES and SOMETIMES[key].search(name.lower()) for key in allergens):
         return "okänd", []
     words = [word for word in re.findall(r"[^\W\d_]+", name.lower()) if word not in NEUTRAL]
     known = words and all(word in KNOWN or word in RAW or _stem(word) in KNOWN_STEMS for word in words)

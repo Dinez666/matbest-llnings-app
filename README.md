@@ -144,4 +144,4 @@ och Köket omfattas inte.
 Ikonerna är
 [Material Symbols](https://github.com/google/material-design-icons) av Google,
 Apache License 2.0. Streckkoderna läses med
-[ZXing](https://github.com/zxing-js/library), MIT-licensen.
+[ZXing](https://github.com/zxing-js/library), Apache License 2.0.

@@ -70,6 +70,38 @@ def test_no_form_of_a_raw_allergen_is_let_through():
     assert not missed
 
 
+@pytest.mark.parametrize("own, name", [
+    ("mandel", "mandlar"), ("mandlar", "mandel"), ("mandel", "mandler"), ("morot", "morötter"), ("morötter", "morot"),
+    ("gulerod", "gulerødder"), ("kartoffel", "kartofler"), ("hasselnötter", "hasselnöt"), ("dadel", "dadlar"),
+    ("tryffel", "tryfflar"), ("hummer", "humrar"), ("gås", "gäss"), ("äpple", "äppelmos"), ("lök", "vitlökspulver"),
+    ("ris", "jasminris"), ("ris", "råris"), ("röd paprika", "röda paprikor"),
+    ("öl", "lättöl"), ("Kiwi", "kiwin"), ("svamp", "champinjoner"), ("citrusfrukter", "limejuice"), ("baljväxter", "kikärtor"),
+    ("kokosnöt", "kokosmjölk"), ("räkor", "scampi"), ("griskött", "fläskfilé"), ("tomat", "passata"), ("majs", "maizena")])
+def test_own_words_are_found_in_every_form(own, name):
+    """Annars går varan igenom som känd, utan att någon får frågan."""
+    assert allergier.judge(name, [], [own]) == ("stopp", [own])
+
+
+@pytest.mark.parametrize("own, text", [
+    ("ris", "Stek krispigt på en frisk gris."), ("öl", "Mjölk och vetemjöl."), ("ål", "Blomkål i en skål."),
+    ("ost", "Rosta brödet."), ("ärtor", "Hjärtligt välkomna."), ("griskött", "Lammkotletter."),
+    ("röd paprika", "Grön paprika."), ("!", "Klart!")])
+def test_own_words_are_not_found_inside_others(own, text):
+    assert not allergier.contains(text, [], [own])
+
+
+def test_with_or_without_still_mentions_it():
+    assert allergier.contains("Toppa med eller utan jordnötter.", ["jordnotter"]) == ["jordnotter"]
+    assert not allergier.contains("Toppa utan jordnötter.", ["jordnotter"])
+
+
+@pytest.mark.parametrize("name, verdict", [
+    ("räkor", "okänd"), ("krabba", "okänd"), ("rejer", "okänd"), ("kokosflingor", "okänd"), ("russin", "stopp"),
+    ("torsk", "känd")])
+def test_what_may_be_preserved_with_sulphite_needs_a_human(name, verdict):
+    assert allergier.judge(name, ["sulfit"])[0] == verdict
+
+
 def test_lactose_free_is_enough_for_lactose_but_not_for_milk():
     assert allergier.judge("grädde", ["laktos"]) == ("stopp", ["laktos"])
     assert allergier.judge("laktosfri grädde", ["laktos"], declared=["mjolk"])[0] != "stopp"

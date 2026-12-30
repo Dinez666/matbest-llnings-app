@@ -174,6 +174,14 @@ def test_allergy_in_the_original_stops_the_recipe(client, app, lager, fake_ai):
     assert "Gräddgryta" not in {d["titel"] for d in dishes(lager)} and all("kalla" in d for d in dishes(lager))
 
 
+def test_an_own_word_stops_the_recipe_in_every_form(client, app, lager, web):
+    prepare(client, other_allergies="mandel")
+    web.recipes = {slug: recipe(slug.capitalize(), "600 g kycklingfilé", "1 dl mandlar") for slug in ARLA}
+    web.recipes["biffgryta"] = recipe("Biffgryta", "500 g nötfärs")
+    assert plan(client, app, kalla="arla") == ""
+    assert {d["titel"] for d in dishes(lager) if "kalla" in d} == {"Biffgryta"}
+
+
 def test_lost_ingredient_falls_back_to_ai(client, app, lager, fake_ai):
     prepare(client)
     fake_ai.lose_line = True

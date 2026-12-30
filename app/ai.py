@@ -26,6 +26,8 @@ TIMEOUT = 600
 class AiFel(Exception):
     """Fel med en text som kan visas för användaren."""
 
+    dishes = ()  # Rätterna som hann bli klara, när en plan avbryts på vägen.
+
 
 class OgiltigtSvar(AiFel):
     """Svaret gick inte att använda, men ett nytt försök kan lyckas."""
@@ -119,7 +121,8 @@ class Ai:
             ) as stream:
                 message = stream.get_final_message()
         except anthropic.APIStatusError as error:
-            raise status_error(error.status_code) from None
+            # Överbelastning mitt i svaret har statusen 200, eftersom svaret redan hade börjat.
+            raise status_error(error.status_code if error.status_code >= 400 else 500) from None
         except anthropic.APIConnectionError:
             raise AiFel(_("Det gick inte att nå Claude. Kontrollera internetanslutningen.")) from None
         usage = message.usage

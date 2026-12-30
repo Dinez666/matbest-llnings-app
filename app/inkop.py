@@ -218,7 +218,8 @@ def keep_bought(items, old, find, cooked=()):
 
 def version(items):
     """Ändras när listan ser annorlunda ut, men inte när en vara bockas av."""
-    shown = [{key: value for key, value in item.items() if key not in ("done", "done_by", "purchase")} for item in items]
+    hidden = ("done", "done_by", "purchase", "stocked")
+    shown = [{key: value for key, value in item.items() if key not in hidden} for item in items]
     return hashlib.sha256(json.dumps(shown, sort_keys=True).encode()).hexdigest()[:12]
 
 

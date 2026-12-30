@@ -1,9 +1,11 @@
 """Veckans plan, från förslag till inköpslista. Det som tar tid körs i bakgrunden, se jobb.py."""
 
+import threading
 import uuid
 from datetime import date
 
 from . import hamtade, inkop, installningar, planering
+from .ai import AiFel
 from .installningar import MEALS
 from .kalender import plan_dates, plan_entries
 from .mealie import MealieFel
@@ -19,15 +21,17 @@ HISTORY = 40  # Så många rätter bakåt undviks när nya föreslås.
 class Veckan:
     def __init__(self, t):
         self.t, self.lager = t, t.lager
+        self._changing = threading.RLock()  # Annars försvinner en ändring när två i familjen byter rätt samtidigt.
 
     def plan(self):
         return self.lager.value("plan")
 
     def change(self, plan_id, change):
         """Ändrar rätterna om planen fortfarande är densamma, och kräver ett nytt godkännande."""
-        plan = self.plan()
-        if plan and plan["id"] == plan_id:
-            self.lager.set("plan", {**plan, "ratter": change(plan["ratter"]), "godkand": False})
+        with self._changing:
+            plan = self.plan()
+            if plan and plan["id"] == plan_id:
+                self.lager.set("plan", {**plan, "ratter": change(plan["ratter"]), "godkand": False})
 
     # Allergier
 
@@ -44,10 +48,10 @@ class Veckan:
         return breaks, unknown
 
     def approve_ingredient(self, name, plan, settings):
-        unknown = self.problems(plan, settings)[1]
-        if name in unknown:
-            self.lager.set("godkanda", {"for": planering.fingerprint(settings),
-                                        "varor": sorted(self._approved(settings) | {name.lower()})})
+        with self._changing:
+            if name in self.problems(plan, settings)[1]:
+                self.lager.set("godkanda", {"for": planering.fingerprint(settings),
+                                            "varor": sorted(self._approved(settings) | {name.lower()})})
 
     # Omdömen
 
@@ -70,7 +74,10 @@ class Veckan:
     # Förslag
 
     def _suggest(self, settings, store, start, slots, rows, avoid, favorites, wish, sources):
-        """Rätter från de valda källorna. Med både AI och sajter får de varannan måltid."""
+        """Rätter från de valda källorna. Med både AI och sajter får de varannan måltid.
+
+        Klarar AI:n inte alla måltider sparas de som blev klara, och felet visas.
+        """
         t, offers, disliked = self.t, current(rows), self.disliked()
         settings = {**settings, **t.pantry.for_ai(start)}
         # Arla och Köket är svenska, och deras ingredienser går inte att söka efter i en dansk butik.
@@ -83,9 +90,16 @@ class Veckan:
         if rest:  # Även måltider där inget recept från sajterna klarade allergierna.
             avoid = [*avoid, *(dish["titel"] for dish in fetched.values())]
             prices = inkop.price_lines(Varusok(self.lager, t.source(store["key"]), store["key"]), settings, planering.PRICE_LIMIT)
-            for dish in planering.suggest(t.ai, settings, rest, offers, avoid, favorites, wish, t.job.progress, disliked, prices):
-                fetched[dish["plats"]] = dish
-        return [fetched[slot] for slot in slots]
+            try:
+                made = planering.suggest(t.ai, settings, rest, offers, avoid, favorites, wish, t.job.progress, disliked, prices)
+            except AiFel as error:
+                made = error.dishes
+                if not made and not fetched:
+                    raise
+                t.job.error = _("Bara {done} av {total} måltider blev klara. {error}", done=len(fetched) + len(made),
+                                total=len(slots), error=error)
+            fetched |= {dish["plats"]: dish for dish in made}
+        return [fetched[slot] for slot in slots if slot in fetched]
 
     def _remember(self, history, dishes):
         self.lager.set("historik", (history + [d["titel"] for d in dishes])[-HISTORY:])
@@ -102,6 +116,9 @@ class Veckan:
         slots, matlador = planering.slots_for(settings, days, boxed, boxes)
         settings = {**settings, "matlador": matlador}
         dishes = self._suggest(settings, store, start, slots, rows, history, favorites, wish, sources)
+        # En dag som blev utan förslag är inte med, så att mat som redan är godkänd den dagen ligger kvar.
+        empty = {slot.split("-")[0] for slot in slots} - {dish["plats"].split("-")[0] for dish in dishes}
+        days = [day for day in days if str(day) not in empty]
         self.lager.set("plan", {"id": uuid.uuid4().hex, "start": start.isoformat(), "dagar": days,
                                 "kallor": sources, "onskemal": wish, "godkand": False, "ratter": dishes})
         self._remember(history, dishes)
@@ -132,6 +149,10 @@ class Veckan:
 
     def place(self, dish, when, meal):
         """Lägger in en rätt i planen som pågår, eller i en ny om den gamla har varit."""
+        with self._changing:
+            self._place(dish, when, meal)
+
+    def _place(self, dish, when, meal):
         plan = self.plan()
         if not plan or max(plan_dates(plan)) < today().isoformat():
             plan = {"id": uuid.uuid4().hex, "start": when.isoformat(), "dagar": [], "kallor": ["ai"], "onskemal": "",
@@ -152,13 +173,17 @@ class Veckan:
     # Det som alltid ska finnas hemma
 
     def restock(self):
-        """Lägger till det som har kommit under sin lägsta mängd på inköpslistan, om det inte redan står där."""
+        """Lägger till det som har kommit under sin lägsta mängd på inköpslistan, nu eller när arbetet som pågår är klart."""
+        if not self.t.job.later(self._restock):
+            self._restock()
+
+    def _restock(self):
         t, store = self.t, self.t.store()
         listed = {identify(i["name"])[0] for i in self.lager.shopping() if not i["done"] and not i.get("home")}
         items = []
         t.pantry.top_up(items)
         items = [item for item in items if identify(item["name"])[0] not in listed]
-        if not items or t.job.running:
+        if not items:
             return
         for item in items:
             item["products"], item["searched"] = [], False
@@ -175,6 +200,7 @@ class Veckan:
     def shop(self, plan, settings, store):
         """Gör inköpslistan och skickar veckan vidare till kalendern och Mealie."""
         t, lager = self.t, self.lager
+        same_week = lager.value("inkopsinfo", {}).get("plan") == plan["id"]
         search, choices = Varusok(lager, t.source(store["key"]), store["key"]), lager.value("varuval", {}).get(store["key"], {})
         cooked = {e["ratt"]["plats"] for e in plan_entries(plan) if t.pantry.is_cooked(e)}
         items = inkop.combine(dish for dish in plan["ratter"] if dish["plats"] not in cooked)  # Det lagade är redan köpt.
@@ -184,19 +210,20 @@ class Veckan:
         search.prepare(inkop.shop_name(item["name"]) for item in items if not item["pantry"] or search.rules.together > 1)
         try:
             items = inkop.build_list(items, settings, search, choices, t.job.progress)
-            if lager.value("inkopsinfo", {}).get("plan") == plan["id"]:
+            if same_week:
                 t.pantry.spare(inkop.keep_bought(items, lager.shopping(),
                                                  lambda item: inkop.find_products(item, settings, search, choices),
                                                  [dish for dish in plan["ratter"] if dish["plats"] in cooked]))
         finally:
             search.save()
-        lager.replace_shopping(items)
+        lager.replace_shopping(items, new_week=not same_week)
         lager.set("inkopsinfo", {"butik": store["name"], "kedja": store["chain"], "nyckel": store["key"],
                                  "plan": plan["id"]})
-        now = self.plan()
-        if now and now["id"] == plan["id"] and now["ratter"] == plan["ratter"]:
-            lager.set("plan", {**now, "godkand": True})
-            t.calendar.publish(plan)
+        with self._changing:
+            now = self.plan()
+            if now and now["id"] == plan["id"] and now["ratter"] == plan["ratter"]:
+                lager.set("plan", {**now, "godkand": True})
+                t.calendar.publish(plan)
         if search.error:
             t.job.error = _("Listan är klar, men en del varor eller priser kunde inte hämtas. {error}", error=search.error)
         if t.mealie.ready:

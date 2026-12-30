@@ -62,8 +62,9 @@ def create_app(*args, **options):
 
     @app.exception_handler(HttpError)
     async def http_error(request: Request, error: HttpError):
-        text = {403: _("Det här kan bara en administratör göra."),
-                404: _("Sidan finns inte.")}.get(error.status_code, _("Det gick inte att göra det där."))
+        text = {403: _("Det här kan bara en administratör göra."), 404: _("Sidan finns inte."),
+                409: _("Appen håller på med något annat. Försök igen när det är klart."),
+                }.get(error.status_code, _("Det gick inte att göra det där."))
         old_list = error.status_code == 404 and request.url.path.startswith("/inkop/")
         if old_list:
             text = _("Inköpslistan har ändrats sedan du öppnade den.")

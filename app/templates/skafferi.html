@@ -33,11 +33,11 @@
       <form method="post" action="/skafferi/slangt"><button class="lank" name="nyckel" value="{{ r.nyckel }}" aria-label="{{ _("{name} är slängd", name=_(r.namn)) }}">{{ _("Slängt") }}</button></form></div>
     <details class="inre"><summary>{{ _("Ändra") }}</summary>
       <form method="post" action="/skafferi/mangd" class="falt"><input type="hidden" name="nyckel" value="{{ r.nyckel }}">
-        <div class="rad"><label>{{ _("Mängd") }} <input type="text" inputmode="decimal" name="mangd" value="{{ r.mangd | round | int if r.mangd else "" }}" pattern="[0-9 ]+([.,][0-9]+)?" autocomplete="off"></label>
+        <div class="rad"><label>{{ _("Mängd") }} <input type="text" inputmode="decimal" name="mangd" value="{{ r.mangd | falt }}" pattern="[0-9 ]+([.,][0-9]+)?" autocomplete="off"></label>
         {{ enheter(r.enhet) }}</div>
         <label>{{ _("Plats") }} <select name="plats">{% for key, name in PLACES.items() %}<option value="{{ key }}" {% if key == r.plats %}selected{% endif %}>{{ _(name) }}</option>{% endfor %}</select></label>
         <label>{{ _("Bäst före") }} <input type="date" name="datum" value="{{ r.bast_fore or "" }}"></label>
-        <label>{{ _("Alltid hemma, minst") }} <input type="text" inputmode="decimal" name="minst" value="{{ r.minst.mangd | round | int if r.minst else "" }}" pattern="[0-9 ]+([.,][0-9]+)?" autocomplete="off"></label>
+        <label>{{ _("Alltid hemma, minst") }} <input type="text" inputmode="decimal" name="minst" value="{{ r.minst.mangd | falt if r.minst else "" }}" pattern="[0-9 ]+([.,][0-9]+)?" autocomplete="off"></label>
         <p class="hjalp">{{ _("Har ni mindre än så hamnar varan på inköpslistan. Lämna tomt om den bara ska köpas till recepten.") }}</p>
         <button class="svag" aria-label="{{ _("Spara {name}", name=_(r.namn)) }}">{{ _("Spara") }}</button></form>
     </details></div>

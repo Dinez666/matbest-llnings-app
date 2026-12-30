@@ -11,7 +11,7 @@ from ..planering import MAX_BOXES, MAX_DAYS
 from ..recept import SITES
 from ..sprak import _
 from ..tid import SWEDEN
-from .gemensamt import PLANNER, go
+from .gemensamt import PLANNER, begin, go
 
 WEEKS = 5  # Så många veckor visar kalendern, med den här veckan först.
 
@@ -102,10 +102,10 @@ def routes(app, t, page):
             raise HTTPException(422)
         boxed = dates & set(lada) if matlador else set()
         sources = [source for source in ("ai", *SITES) if source in kalla] or ["ai"]
+        begin(job, _("Hämtar erbjudanden"), week.make, settings, store, dates, " ".join(onskemal.split())[:300],
+              sources, boxed, matlador)
         lager.set("receptkallor", sources)
         lager.set("matlador", matlador if boxed else 0)
-        job.start(_("Hämtar erbjudanden"), week.make, settings, store, dates, " ".join(onskemal.split())[:300],
-                  sources, boxed, matlador)
         return go("/")
 
     @app.post("/veckoplan/valda", dependencies=PLANNER)
@@ -113,12 +113,14 @@ def routes(app, t, page):
         """Byter ut eller tar bort de rätter som är förbockade."""
         plan = get_plan()
         slots = [d["plats"] for d in plan["ratter"] if d["plats"] in plats]
-        if gor not in ("byt", "ta-bort") or job.running:
+        if gor not in ("byt", "ta-bort"):
             raise HTTPException(422)
+        if job.running:
+            raise HTTPException(409)
         if not slots:
             return go("/")
         if gor == "byt":
-            job.start(_("Föreslår nya rätter"), week.replace, t.family(), t.store(), plan, slots)
+            begin(job, _("Föreslår nya rätter"), week.replace, t.family(), t.store(), plan, slots)
         elif len(slots) == len(plan["ratter"]):
             week.remove(plan)
         else:
@@ -131,7 +133,7 @@ def routes(app, t, page):
         breaks, unknown = week.problems(plan, settings)
         if breaks or unknown:
             return go("/")
-        job.start(_("Skapar inköpslistan"), week.shop, plan, settings, t.store())
+        begin(job, _("Skapar inköpslistan"), week.shop, plan, settings, t.store())
         return go("/inkop")
 
     @app.post("/godkann-vara", dependencies=PLANNER)
@@ -174,7 +176,7 @@ def routes(app, t, page):
     def dish_is_cooked(day: date, meal: str, klar: int = Form(1)):
         entry = get_entry(day, meal)
         if job.running:  # Inköpslistan räknas just nu på det som finns hemma.
-            raise HTTPException(422)
+            raise HTTPException(409)
         if klar:
             t.pantry.cook(entry)
             return go("/")
@@ -187,20 +189,22 @@ def routes(app, t, page):
         settings = t.family()
         if favorit:
             chosen = next((f for f in lager.favorites() if f["id"] == favorit), None)
-            if not chosen or planering.rule_breaks(chosen, settings) or job.running:
+            if not chosen or planering.rule_breaks(chosen, settings):
                 raise HTTPException(422)
+            if job.running:
+                raise HTTPException(409)
             chosen = planering.with_portions({**chosen, "plats": slot}, planering.portions(settings, slot),
                                              dish.get("matlador", 0))
             week.change(plan["id"], lambda dishes: [chosen if d["plats"] == slot else d for d in dishes])
         else:
-            job.start(_("Föreslår en ny rätt"), week.replace, settings, t.store(), plan, [slot])
+            begin(job, _("Föreslår en ny rätt"), week.replace, settings, t.store(), plan, [slot])
         return go("/")
 
     @app.post("/ratt/{slot}/matlador", dependencies=PLANNER)
     def change_boxes(slot: str, antal: int = Form(ge=0, le=MAX_BOXES)):
         plan, dish = get_dish(slot)
         if job.running:
-            raise HTTPException(422)
+            raise HTTPException(409)
         if antal != dish.get("matlador", 0):
             family_size = dish["portioner"] - dish.get("matlador", 0)
             week.change(plan["id"], lambda dishes: [planering.with_portions(d, family_size, antal)

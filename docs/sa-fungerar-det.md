@@ -19,6 +19,11 @@ aldrig ett klartecken. **Inget av detta ersätter etiketten. Läs den alltid.**
   eller så har ingen skrivit in innehållet där.
 - **Laktos** stoppar mjölkvaror som inte är laktosfria. **Mjölk** stoppar alla.
 - Skriver ni till exempel gluten eller skaldjur i fritext bockas rätt val i.
+- Andra ord ni skriver själva hittas även böjda, så mandel stoppar också mandlar.
+  Svamp, citrus, baljväxter, stenfrukt, griskött och kokosnöt stoppar dessutom de
+  vanligaste varorna av det slaget. I övrigt letar appen bara efter ordet ni skrev.
+- **Sulfit** stoppar till exempel vin och torkad frukt. Skaldjur och kokosflingor
+  kan vara konserverade med det, så dem frågar appen om.
 
 ## Veckan och inköpslistan
 
@@ -30,6 +35,10 @@ aldrig ett klartecken. **Inget av detta ersätter etiketten. Läs den alltid.**
   emellan. Dagar som redan har godkänd mat är märkta med en prick.
 - Planerar ni fler dagar ligger de godkända kvar under Redan planerat, men
   inköpslistan byts ut när de nya dagarna godkänns. Handla därför klart först.
+- Klarar AI:n inte alla måltider sparas de som blev klara. Dagarna som blev utan
+  planerar ni sedan för sig.
+- Det ni själva har skrivit upp ligger kvar på inköpslistan tills det är köpt. Det
+  avbockade försvinner när nästa vecka godkänns.
 - För varje dag väljer ni om middagen ska ge matlådor till lunchen dagen efter.
   Räcker de till hela familjen planeras ingen annan lunch den dagen. Utan
   middagar läggs matlådorna på lunchen. Antalet går att ändra per rätt.
@@ -46,7 +55,9 @@ aldrig ett klartecken. **Inget av detta ersätter etiketten. Läs den alltid.**
   appen ut ett. Trycker ni på Öppnad, Frys in eller Tina räknas det om. Dagarna är
   försiktiga tumregler efter vad varan heter, bland annat från
   [foodsafety.gov](https://www.foodsafety.gov/food-safety-charts/cold-food-storage-charts).
-  Datumet på förpackningen går före, och inget av det säger om maten är säker.
+  Rå fisk och skaldjur får en dag i kylen, malet kött två och det som appen inte
+  känner igen tre. Resten av en förpackning räknas som öppnad. Datumet på
+  förpackningen går före, och inget av det säger om maten är säker.
 - **Slängt** tar bort varan och visar den under Matkostnad. Priset räknas från det
   senaste köpet, om ni har bockat av varan på inköpslistan.
 - **Vad kan vi laga nu?** Under Recept står det hur många varor som saknas till varje

@@ -7,7 +7,7 @@ from ..homeassistant import HomeAssistantFel
 from ..kalender import KalenderFel
 from ..mealie import MealieFel
 from ..sprak import _
-from .gemensamt import ADMIN, go
+from .gemensamt import ADMIN, begin, go
 
 CALENDAR_PATH = "/kalender/"  # Öppen för kalenderprogram, men adressen innehåller en hemlig nyckel.
 
@@ -62,7 +62,7 @@ def routes(app, t, page):
             raise HTTPException(404)
         if not mealie.ready or not plan["godkand"]:
             raise HTTPException(422)
-        t.job.start(_("Skickar till Mealie"), t.week.send, plan)
+        begin(t.job, _("Skickar till Mealie"), t.week.send, plan)
         return go("/kopplingar")
 
     @app.post("/kopplingar/homeassistant", dependencies=ADMIN)

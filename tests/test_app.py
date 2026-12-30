@@ -1,3 +1,4 @@
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 
@@ -98,3 +99,18 @@ def test_distance():
 def test_seafood_is_food_but_pet_food_is_not():
     assert butiker.is_food(offer("Lax", "Fisk & Skaldjur > Fisk"))
     assert not butiker.is_food(offer("Hundben", "Djur > Hund"))
+
+
+def test_a_web_page_instead_of_prices_is_explained(client, lager):
+    """Primat kan svara med en sida om underhåll, och statusen 200."""
+    page = httpx.MockTransport(lambda _request: httpx.Response(200, text="<html>Underhåll</html>"))
+    other = TestClient(create_app(lager, Primat("nyckel", transport=page)), cookies=client.cookies)
+    response = other.get("/butik?q=Uppsala")
+    assert response.status_code == 200 and "Primat svarade med ett fel (200)" in response.text
+
+
+def test_the_amount_at_home_can_be_filled_in_without_a_store(client, lager):
+    client.post("/skafferi/alltid", data={"vara": "Pasta", "minst": "500", "enhet": "g"})
+    found, = lager.shopping()
+    assert client.post(f"/inkop/{found['id']}/hemma", data={"mangd": "100"}).status_code == 200
+    assert lager.shopping()[0]["missing"] == 400

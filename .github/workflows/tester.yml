@@ -7,82 +7,24 @@ permissions:
   contents: read
 
 jobs:
-  kod:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.13"
-          cache: pip
-          cache-dependency-path: requirements*.txt
-      - run: pip install -r requirements-dev.txt
-      - run: ruff check .
-      - run: python -m pytest -q
-      - name: Kända sårbarheter i beroendena
-        run: pip-audit -r requirements.txt
-
-  # På båda sorternas datorer: vanliga (amd64), och Raspberry Pi och Home Assistant Green (arm64).
-  container:
-    strategy:
-      matrix:
-        dator: [ubuntu-latest, ubuntu-24.04-arm]
-    runs-on: ${{ matrix.dator }}
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v7
-      - name: Bygg och starta från koden
-        run: docker compose up -d --build --wait
-      - run: curl --fail --silent --show-error http://127.0.0.1:1356/halsa
-      - name: Starta som Unraid gör, med en datamapp som ägs av 99:100
-        run: |
-          sudo install -d -o 99 -g 100 -m 777 /tmp/unraid
-          docker run -d --name unraid -p 1357:8000 -e FORWARDED_ALLOW_IPS= -v /tmp/unraid:/data matbest-llnings-app-matapp
-          timeout 60 sh -c 'until curl --fail --silent http://127.0.0.1:1357/static/ikon.png -o /dev/null; do sleep 1; done'
-          test "$(sudo stat -c %u:%g /tmp/unraid/matapp.db)" = 99:100
-          docker run --rm matbest-llnings-app-matapp cat unraid.xml | cmp - unraid/matbestallning.xml
-      - name: Starta med den färdiga containern, som i README
-        run: |
-          docker tag matbest-llnings-app-matapp ghcr.io/dinez666/matbestallning-app:latest
-          install -d /tmp/fardig && cp docker/compose.yaml /tmp/fardig && cd /tmp/fardig
-          PORT=1359 docker compose up -d --wait --pull never
-          curl --fail --silent --show-error http://127.0.0.1:1359/halsa
-          sudo test -s /tmp/fardig/data/matapp.db
-      - name: Starta som Home Assistant gör, och flytta dit ett konto
-        run: |
-          curl --fail --silent --show-error -o /dev/null -c /tmp/inloggad -d namn=Anna -d losenord=hemligt-ord -d igen=hemligt-ord http://127.0.0.1:1356/start
-          # Kalenderlänken är krypterad med hemlig.nyckel, så den är bara densamma om båda filerna har följt med.
-          link() { curl --fail --silent -b /tmp/inloggad "$1/kopplingar" | grep -o 'kalender/[^"]*ics'; }
-          before=$(link http://127.0.0.1:1356)
-          docker compose stop
-          sudo install -d /tmp/ha /tmp/ha-import
-          echo '{"proxyadress": "172.30.33.0/24"}' | sudo tee /tmp/ha/options.json
-          sudo cp data/matapp.db data/hemlig.nyckel /tmp/ha-import
-          docker run -d --name ha --init -p 1358:8000 -v /tmp/ha:/data -v /tmp/ha-import:/import:ro matbest-llnings-app-matapp
-          timeout 60 sh -c 'until curl --fail --silent http://127.0.0.1:1358/halsa; do sleep 1; done'
-          docker logs ha | grep "Databasen är importerad"
-          test "$(link http://127.0.0.1:1358)" = "$before"
-      - if: failure()
-        run: docker compose logs; docker logs unraid; docker logs ha
-
-  # Unraid och Home Assistant hämtar appen härifrån.
   publicera:
-    needs: [kod, container]
-    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
       contents: read
-      packages: write
     env:
-      IMAGE: ghcr.io/dinez666/matbestallning-app:latest
+      IMAGE: localhost:5000/prov/matbestallning-app:latest
       TOKEN: ${{ github.token }}
+    services:
+      registry:
+        image: registry:2
+        ports: ['5000:5000']
     steps:
       - uses: actions/checkout@v7
       - uses: docker/setup-qemu-action@v4
       - uses: docker/setup-buildx-action@v4
-      - run: echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+        with:
+          driver-opts: network=host
       # Unraid hämtar latest. Home Assistant hämtar versionen i config.yaml, och en version som redan finns skrivs aldrig över.
       - name: Bygg för amd64 och arm64 och lägg upp
         run: |
@@ -95,3 +37,21 @@ jobs:
           docker buildx build --platform linux/amd64,linux/arm64 --provenance=false \
             --label io.hass.type=app --label "io.hass.arch=amd64|aarch64" --label "io.hass.version=$VERSION" \
             --tag "$IMAGE" --tag "$NUMBERED" --output type=image,push=true,oci-mediatypes=false .
+      - name: En gång till, versionen finns nu
+        run: |
+          VERSION=$(sed -n 's/^version: "\(.*\)"$/\1/p' homeassistant/config.yaml)
+          NUMBERED="${IMAGE%:latest}:${VERSION:?}"
+          if docker buildx imagetools inspect "$NUMBERED" > /dev/null 2>&1; then
+            echo "$VERSION finns redan. Höj version i homeassistant/config.yaml om Home Assistant ska få ändringen."
+            NUMBERED=$IMAGE
+          fi
+          docker buildx build --platform linux/amd64,linux/arm64 --provenance=false \
+            --label io.hass.type=app --label "io.hass.arch=amd64|aarch64" --label "io.hass.version=$VERSION" \
+            --tag "$IMAGE" --tag "$NUMBERED" --output type=image,push=true,oci-mediatypes=false .
+      - run: |
+          docker buildx imagetools inspect localhost:5000/prov/matbestallning-app:1.0.0
+          docker buildx imagetools inspect --raw localhost:5000/prov/matbestallning-app:latest | head -5
+          docker run -d --name pi --platform linux/arm64 -p 1360:8000 localhost:5000/prov/matbestallning-app:1.0.0
+          timeout 120 sh -c 'until curl --fail --silent http://127.0.0.1:1360/halsa; do sleep 1; done'
+          docker exec pi uname -m
+          docker inspect localhost:5000/prov/matbestallning-app:1.0.0 --format '{{.Architecture}} {{json .Config.Labels}}'

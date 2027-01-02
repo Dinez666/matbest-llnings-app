@@ -63,6 +63,7 @@
  "Använt den här månaden: {count}. Taket gäller inte Ollama.": "Käytetty tässä kuussa: {count}. Raja ei koske Ollamaa.",
  "Appen hämtar priserna själv efter kl. 22, med det som är kvar av dagens gratiskvot.": "Sovellus hakee hinnat itse kello 22 jälkeen sillä, mitä päivän ilmaiskiintiöstä on jäljellä.",
  "Appen håller på med något annat. Försök igen när det är klart.": "Sovellus tekee juuri jotain muuta. Yritä uudelleen, kun se on valmis.",
+ "Appen känner inte igen det här: {words}. Den letar bara efter just de orden i recepten och varorna. Kontrollera stavningen, och bocka i allergin nedan om den finns som val.": "Sovellus ei tunnista tätä: {words}. Se etsii resepteistä ja tuotteista vain juuri näitä sanoja. Tarkistakaa oikeinkirjoitus ja valitkaa allergia alta, jos se on siellä vaihtoehtona.",
  "Appen loggar aldrig in åt er och ser varken lösenord eller betalning. Priser och utbud kan skilja sig hos {shop}.": "Sovellus ei koskaan kirjaudu puolestanne eikä näe salasanoja tai maksuja. Hinnat ja valikoima voivat poiketa: {shop}.",
  "Appen minns det som finns hemma och frågar inte igen förrän det är slut.": "Sovellus muistaa, mitä kotona on, eikä kysy uudelleen ennen kuin se on loppu.",
  "Appen på telefonen": "Sovellus puhelimessa",

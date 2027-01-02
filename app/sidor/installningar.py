@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, timezone
 from fastapi import Form, HTTPException, Request
 from starlette.concurrency import run_in_threadpool
 
-from .. import butiker, installningar, planering, prej, sprak
+from .. import allergier, butiker, installningar, planering, prej, sprak
 from ..ai import PROVIDERS, AiFel
 from ..lander import LANDER, of
 from ..nycklar import FIELDS, OLLAMA, NyckelFel
@@ -40,10 +40,15 @@ def routes(app, t, page):
 
     # Familjen
 
-    def family_page(request, settings, errors, status_code=200):
+    def unfamiliar(settings):
+        """Egna ord som appen inte känner igen. Utan en varning märks det inte att spärrarna missar dem."""
+        return [word for word in settings["other_allergies"] if not allergier.is_familiar(word)]
+
+    def family_page(request, settings, errors, status_code=200, notice=None):
         """foreign är butikens språk, om det är ett annat än appens. Egna allergier måste skrivas på det."""
         language = LANDER[t.country()].language
-        return page(request, "installningar.html", status_code, settings=settings, errors=errors,
+        return page(request, "installningar.html", status_code, settings=settings, errors=errors, notice=notice,
+                    unfamiliar=unfamiliar(settings),
                     foreign=sprak.LANGUAGES[language] if language != sprak.current() else None)
 
     @app.get("/installningar", dependencies=PLANNER)
@@ -58,7 +63,10 @@ def routes(app, t, page):
         settings, errors = installningar.parse(form)
         if errors:
             return family_page(request, settings, errors, 422)
+        before = unfamiliar(t.family() or installningar.DEFAULTS)
         lager.set("installningar", settings)
+        if set(unfamiliar(settings)) - set(before):
+            return family_page(request, settings, [], notice=_("Sparat."))
         return page.after(request, "/installningar")
 
     # Butiken

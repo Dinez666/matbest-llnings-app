@@ -63,6 +63,7 @@
  "Använt den här månaden: {count}. Taket gäller inte Ollama.": "Used this month: {count}. The limit does not apply to Ollama.",
  "Appen hämtar priserna själv efter kl. 22, med det som är kvar av dagens gratiskvot.": "The app fetches prices by itself after 22:00, using what is left of the day's free quota.",
  "Appen håller på med något annat. Försök igen när det är klart.": "The app is busy with something else. Try again when it is done.",
+ "Appen känner inte igen det här: {words}. Den letar bara efter just de orden i recepten och varorna. Kontrollera stavningen, och bocka i allergin nedan om den finns som val.": "The app does not recognise this: {words}. It only looks for exactly those words in recipes and products. Check the spelling, and tick the allergy below if it is available as a choice.",
  "Appen loggar aldrig in åt er och ser varken lösenord eller betalning. Priser och utbud kan skilja sig hos {shop}.": "The app never logs in for you and sees neither passwords nor payments. Prices and range may differ at {shop}.",
  "Appen minns det som finns hemma och frågar inte igen förrän det är slut.": "The app remembers what you have at home and does not ask again until it runs out.",
  "Appen på telefonen": "The app on your phone",

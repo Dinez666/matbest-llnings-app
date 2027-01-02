@@ -63,6 +63,7 @@
  "Använt den här månaden: {count}. Taket gäller inte Ollama.": "Brugt denne måned: {count}. Loftet gælder ikke Ollama.",
  "Appen hämtar priserna själv efter kl. 22, med det som är kvar av dagens gratiskvot.": "Appen henter selv priserne efter kl. 22 med det, der er tilbage af dagens gratiskvote.",
  "Appen håller på med något annat. Försök igen när det är klart.": "Appen er i gang med noget andet. Prøv igen, når det er færdigt.",
+ "Appen känner inte igen det här: {words}. Den letar bara efter just de orden i recepten och varorna. Kontrollera stavningen, och bocka i allergin nedan om den finns som val.": "Appen kender ikke det her: {words}. Den leder kun efter netop de ord i opskrifterne og varerne. Tjek stavningen, og sæt kryds ved allergien nedenfor, hvis den findes som valg.",
  "Appen loggar aldrig in åt er och ser varken lösenord eller betalning. Priser och utbud kan skilja sig hos {shop}.": "Appen logger aldrig ind for jer og ser hverken adgangskoder eller betaling. Priser og udvalg kan være anderledes hos {shop}.",
  "Appen minns det som finns hemma och frågar inte igen förrän det är slut.": "Appen husker, hvad I har hjemme, og spørger ikke igen, før det er brugt op.",
  "Appen på telefonen": "Appen på telefonen",

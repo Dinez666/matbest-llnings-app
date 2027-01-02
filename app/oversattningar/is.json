@@ -63,6 +63,7 @@
  "Använt den här månaden: {count}. Taket gäller inte Ollama.": "Notað í þessum mánuði: {count}. Hámarkið á ekki við um Ollama.",
  "Appen hämtar priserna själv efter kl. 22, med det som är kvar av dagens gratiskvot.": "Appið sækir verðin sjálft eftir kl. 22 með því sem er eftir af ókeypis kvóta dagsins.",
  "Appen håller på med något annat. Försök igen när det är klart.": "Appið er að vinna að öðru. Reyndu aftur þegar því er lokið.",
+ "Appen känner inte igen det här: {words}. Den letar bara efter just de orden i recepten och varorna. Kontrollera stavningen, och bocka i allergin nedan om den finns som val.": "Appið þekkir þetta ekki: {words}. Það leitar aðeins að nákvæmlega þessum orðum í uppskriftum og vörum. Athugið stafsetninguna og hakið við ofnæmið hér að neðan ef það er til sem val.",
  "Appen loggar aldrig in åt er och ser varken lösenord eller betalning. Priser och utbud kan skilja sig hos {shop}.": "Appið skráir sig aldrei inn fyrir ykkur og sér hvorki lykilorð né greiðslur. Verð og úrval getur verið annað hjá {shop}.",
  "Appen minns det som finns hemma och frågar inte igen förrän det är slut.": "Appið man hvað er til heima og spyr ekki aftur fyrr en það er búið.",
  "Appen på telefonen": "Appið í símanum",

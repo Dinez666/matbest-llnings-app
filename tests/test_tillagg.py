@@ -1,4 +1,4 @@
-"""De färdiga containrarna och tillägget för Home Assistant: att filerna stämmer med appen och att en gammal databas kan flyttas dit."""
+"""Den färdiga containern och tillägget för Home Assistant: att filerna stämmer och att en gammal databas kan flyttas dit."""
 
 import json
 import os
@@ -53,8 +53,8 @@ def test_ready_made_docker_is_like_the_one_built_from_code():
     ready = (ROOT / "docker/compose.yaml").read_text("utf-8")
     built = (ROOT / "compose.yaml").read_text("utf-8")
     assert f"    image: {setting('image')}:latest\n" in ready
-    for line in ('      - "${PORT:-1356}:8000"', '      - "${DATAMAPP:-./data}:/data"', '      - "host.docker.internal:host-gateway"',
-                 "    restart: unless-stopped"):
+    for line in ('      - "${PORT:-1356}:8000"', '      - "${DATAMAPP:-./data}:/data"',
+                 '      - "host.docker.internal:host-gateway"', "    restart: unless-stopped"):
         assert line in ready and line in built
 
 

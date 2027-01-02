@@ -17,7 +17,7 @@
 {% if rests %}
 <section>
   <h2>{{ _("Blir det här över?") }}</h2>
-  <p class="hjalp">{{ _("Förpackningarna är större än recepten kräver. Spara det som blir över, så föreslår AI:n rätter med det.") }}</p>
+  <p class="hjalp">{{ _("Ni har köpt mer än rätterna behöver. Spara det som blir över, så föreslår AI:n rätter med det.") }}</p>
   <ul class="varor">{% for key, r in rests.items() %}<li class="fraga"><div class="vara">{{ r.namn }}<br><span class="hjalp">{{ _("Ungefär {amount}", amount={"need": r.mangd, "unit": r.enhet} | behov) }}</span></div>
     <div class="rad"><a class="knapp svag" href="/skafferi/ny?rest={{ key }}" aria-label="{{ _("Spara {name}", name=r.namn) }}">{{ _("Spara") }}</a><form method="post" action="/skafferi/rest"><button class="svag" name="rest" value="{{ key }}" aria-label="{{ _("Inget kvar av {name}", name=r.namn) }}">{{ _("Nej") }}</button></form></div></li>{% endfor %}</ul>
 </section>

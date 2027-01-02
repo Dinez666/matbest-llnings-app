@@ -2,6 +2,7 @@
 
 import threading
 import uuid
+from collections import Counter
 from datetime import date
 
 from . import hamtade, inkop, installningar, planering
@@ -12,7 +13,7 @@ from .mealie import MealieFel
 from .prisdata import MAX_WAITS, Varusok, current
 from .priskalla import PrisFel
 from .recept import SITES
-from .skafferi import identify, today
+from .skafferi import identify, meal_key, rest_key, today
 from .sprak import _
 
 HISTORY = 40  # Så många rätter bakåt undviks när nya föreslås.
@@ -173,27 +174,34 @@ class Veckan:
     # Det som alltid ska finnas hemma
 
     def restock(self):
-        """Lägger till det som har kommit under sin lägsta mängd på inköpslistan, nu eller när arbetet som pågår är klart."""
+        """Ser till att det som är under sin lägsta mängd står på inköpslistan, nu eller när arbetet som pågår är klart."""
         if not self.t.job.later(self._restock):
             self._restock()
 
     def _restock(self):
-        t, store = self.t, self.t.store()
-        listed = {identify(i["name"])[0] for i in self.lager.shopping() if not i["done"] and not i.get("home")}
-        items = []
+        t, lager = self.t, self.lager
+        before = [i for i in lager.shopping() if not i["done"]]
+        listed = {identify(i["name"])[0] for i in before if not i.get("home")}
+        before = [i for i in before if not i["manual"]]
+        items = [dict(item) for item in before]
         t.pantry.top_up(items)
-        items = [item for item in items if identify(item["name"])[0] not in listed]
-        if not items:
+        changed = [item for item, old in zip(items, before, strict=False) if item != old]
+        added = [item for item in items[len(before):] if identify(item["name"])[0] not in listed]
+        if not changed and not added:
             return
-        for item in items:
+        # Listan gäller samma butik även om familjen har bytt sedan dess.
+        store = lager.value("inkopsinfo", {}).get("nyckel") or (t.store() or {}).get("key")
+        search = Varusok(lager, t.source(store), store) if store else None
+        for item in changed + added:
             item["products"], item["searched"] = [], False
-        if store:
-            search = Varusok(self.lager, t.source(store["key"]), store["key"])
-            choices = self.lager.value("varuval", {}).get(store["key"], {})
-            for item in items:
-                inkop.find_products(item, t.family() or installningar.DEFAULTS, search, choices)
+            if search and not item["home"]:
+                inkop.find_products(item, t.family() or installningar.DEFAULTS, search, lager.value("varuval", {}).get(store, {}))
+        if search:
             search.save()
-        self.lager.add_items(items)
+        for item in changed:
+            lager.update_shopping(item["id"], {key: item[key] for key in (
+                "need", "missing", "always", "staple", "home", "pantry", "products", "searched")})
+        lager.add_items(added)
 
     # Godkänd eller ångrad
 
@@ -203,8 +211,8 @@ class Veckan:
         same_week = lager.value("inkopsinfo", {}).get("plan") == plan["id"]
         search = Varusok(lager, t.source(store["key"]), store["key"], MAX_WAITS)
         choices = lager.value("varuval", {}).get(store["key"], {})
-        cooked = {e["ratt"]["plats"] for e in plan_entries(plan) if t.pantry.is_cooked(e)}
-        items = inkop.combine(dish for dish in plan["ratter"] if dish["plats"] not in cooked)  # Det lagade är redan köpt.
+        cooked = [e for e in plan_entries(plan) if t.pantry.is_cooked(e)]
+        items = inkop.combine(e["ratt"] for e in plan_entries(plan) if e not in cooked)  # Det lagade är redan köpt.
         t.pantry.mark(items, plan["id"])
         t.pantry.top_up(items)
         # Kan flera varor sökas i samma anrop tas basvarorna med, ifall de visar sig vara slut.
@@ -212,9 +220,11 @@ class Veckan:
         try:
             items = inkop.build_list(items, settings, search, choices, t.job.progress)
             if same_week:
-                t.pantry.spare(inkop.keep_bought(items, lager.shopping(),
-                                                 lambda item: inkop.find_products(item, settings, search, choices),
-                                                 [dish for dish in plan["ratter"] if dish["plats"] in cooked]))
+                old, used = self._already_bought(plan, cooked)
+                t.pantry.spare(inkop.keep_bought(items, old, lambda item: inkop.find_products(item, settings, search, choices),
+                                                 used))
+                for item, left in inkop.leftovers(old, items, used):
+                    t.pantry.note_rest(item, left)
         finally:
             search.save()
         lager.replace_shopping(items, new_week=not same_week)
@@ -234,6 +244,19 @@ class Veckan:
                 t.job.error = " ".join(filter(None, [t.job.error, _("Planen kom inte in i Mealie. {error}", error=error)]))
         t.labels.check(items, settings["allergens"], t.job.progress)
 
+    def _already_bought(self, plan, cooked):
+        """Raderna med det som är köpt till veckan, och det som lagade rätter har använt av det."""
+        pantry, taken = self.t.pantry, Counter()
+        for entry in cooked:
+            taken.update(pantry.cooked().get(meal_key(entry), {}).get("behov", {}))
+        old, used = [i for i in self.lager.shopping() if not i["manual"]], inkop.eaten([e["ratt"] for e in cooked], taken)
+        rests = pantry.rests()
+        for item in old:  # En äldre version sparade inte att någon hade svarat på frågan om det som blir över.
+            if item["done"] and "got" not in item and rest_key(item) not in rests:
+                item["apart"] = inkop.apart(item) - inkop.left_over(item)
+        rests = {key: rest for key, rest in rests.items() if rest.get("plan") == plan["id"]}
+        return [*old, *inkop.unclaimed(rests, old, used)], used
+
     def send(self, plan):
         self.t.calendar.publish(plan, self.t.mealie.send(plan, self.t.job.progress))
 
@@ -243,9 +266,13 @@ class Veckan:
         self.lager.set("plan", None)
         if self.lager.value("uttag", {}).get("plan") == plan["id"]:
             t.pantry.release(plan["id"])
+            # Det färska ligger inte i skafferiet, så det glöms bort om ingen får frågan.
+            old, used = self._already_bought(plan, [e for e in self.eaten() if e.get("plan") == plan["id"]])
+            for item, left in inkop.leftovers(old, [], used):
+                t.pantry.note_rest(item, left)
             self.lager.replace_shopping([])
             self.lager.set("inkopsinfo", {})
             self.restock()
-        dates = t.calendar.withdraw(plan)
+        dates = t.calendar.withdraw(plan, [e for e in t.calendar.entries() if t.pantry.is_cooked(e)])
         if dates and t.mealie.ready:
             t.job.start(_("Tar bort veckan ur Mealie"), t.mealie.withdraw, dates)

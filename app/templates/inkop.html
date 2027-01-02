@@ -76,6 +76,7 @@
     <form method="post" action="/inkop/{{ i.id }}/hemma"><button class="svag" name="finns" value="0" aria-label="{{ _("{name} är slut", name=i.name) }}">{{ _("Slut") }}</button></form></li>{% endfor %}</ul>
 </section>
 {% endif %}
+{% if rests %}<p class="notis"><strong>{{ _("Blir det här över?") }}</strong> {{ rests | unique | join(", ") }}</p>{% endif %}
 <p><a href="/skafferi">{{ _("Allt i skafferiet") }}</a></p>
 {% if total %}<p class="hjalp">{% include "_priskalla.html" %}{% if allergies %} {{ _("Allergenvarningar från {source}.", source=('<a href="https://world.openfoodfacts.org">Open Food Facts</a>' | safe)) }}{% endif %}</p>{% endif %}
 <script src="/static/inkop.js?v={{ STATIC }}" data-version="{{ version }}" defer></script>

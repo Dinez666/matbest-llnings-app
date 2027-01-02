@@ -5,9 +5,9 @@ from datetime import date
 
 from fastapi import Form, HTTPException, Request
 
-from .. import hallbarhet
+from .. import hallbarhet, inkop
 from ..planering import UNITS
-from ..skafferi import COMMON, PLACES, base_key, identify, outdated, today
+from ..skafferi import COMMON, PLACES, base_key, identify, outdated, rest_key, today
 from .gemensamt import amount, go
 
 
@@ -65,18 +65,26 @@ def routes(app, t, page):
         if not name or (kod and not re.fullmatch(r"\d{8,14}", kod)):
             raise HTTPException(422)
         guessed, leftover = not best_before and plats != "skafferi", bool(rest) and plats == "kyl"
-        if guessed:  # Det som blev över kommer från en öppnad förpackning.
+        if guessed:  # Det som blev över kommer från en öppnad förpackning, eller en hel som kan ha legat i några dagar.
             best_before = hallbarhet.last_day(name, "oppnad" if leftover else plats, today())
-        pantry.put(name, measured, enhet, plats, best_before, guessed, today().isoformat() if leftover else None)
+        opened = leftover and not pantry.rests().get(rest, {}).get("hel")
+        pantry.put(name, measured, enhet, plats, best_before, guessed, today().isoformat() if opened else None)
         if kod:
             t.labels.remember(kod, name, measured, enhet, plats)
         if rest:
-            pantry.drop_rest(rest)
+            answer_rest(rest)
         return go("/skafferi")
+
+    def answer_rest(rest_id):
+        """Det som läggs i kylen eller är slut räcker inte till fler rätter på inköpslistan."""
+        rest = pantry.drop_rest(rest_id)
+        row = next((i for i in t.lager.shopping() if not i["manual"] and rest_key(i) == rest_id), None)
+        if rest and row:
+            t.lager.update_shopping(row["id"], {"apart": inkop.apart(row) - rest["mangd"]})
 
     @app.post("/skafferi/rest")
     def no_rest(rest: str = Form("")):
-        pantry.drop_rest(rest)
+        answer_rest(rest)
         return go("/skafferi")
 
     @app.post("/skafferi/mangd")

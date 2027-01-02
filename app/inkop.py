@@ -8,7 +8,7 @@ from urllib.parse import urlsplit
 
 from . import allergier, butiker, sprak
 from .installningar import ALLERGENS
-from .skafferi import ENOUGH, compare, identify
+from .skafferi import ENOUGH, REST_SHARE, comparable, compare, identify, rest_key
 from .sprak import _
 
 NEUTRAL = {"klass", "sverige", "svensk", "svenskt", "svenska", "eko", "ekologisk", "ekologiska", "import", "ca", "st",
@@ -88,7 +88,7 @@ def stock_up(row, need, unit, count, weekly):
 def purchase(row, need, unit, weekly=None):
     """Hur många förpackningar som behövs och vad de kostar. weekly är hela veckans behov om en del finns hemma."""
     amount, base, count, sure = row.get("amount"), TO_BASE.get((row.get("unit") or "").lower()), 1, False
-    if amount and base and base[0] == unit:
+    if amount and base and comparable(base[0], unit):
         count, sure = max(1, math.ceil(need / (amount * base[1]) - 0.02)), True
     price = unit_price(row.get("prices") or {}, count)
     if price is None:
@@ -127,7 +127,8 @@ def options(term, need, unit, rows, allergens=(), other=(), weekly=None):
 
 
 def _key(name, unit):
-    return " ".join(_tokens(name)) or name.lower(), unit
+    """Honung i g i en rätt och i ml i en annan är samma vara. Skillnaden är så liten att mängderna läggs ihop."""
+    return " ".join(_tokens(name)) or name.lower(), "g" if unit == "ml" else unit
 
 
 def combine(dishes):
@@ -179,46 +180,97 @@ def build_list(items, settings, search, choices, progress=lambda text: None):
     return items
 
 
+def ticked(item):
+    """Så mycket som bocken på raden står för. Är förpackningens storlek okänd räknas det som fattades."""
+    if item.get("missing") == 0:  # Allt var redan köpt när raden gjordes.
+        return 0
+    product = next(iter(item.get("products") or []), {})
+    return (product.get("size") or 0) * product.get("count", 0) or item.get("missing") or item["need"]
+
+
+def apart(item):
+    """Det som var köpt till veckan redan när raden gjordes, utöver det som ligger i skafferiet."""
+    return item.get("apart", 0 if item.get("staple") else item.get("have") or 0)
+
+
 def _bought(item):
-    """Hur mycket av varan som redan är köpt den här veckan."""
-    have, product = item.get("have") or 0, next(iter(item.get("products") or []), {})
-    if not item["done"]:
-        return have
-    return have + product["size"] * product["count"] if product.get("size") else max(item["need"], have)
+    """Det som är köpt till veckan, utöver det som ligger i skafferiet. Basvaror hamnar alltid där."""
+    if item.get("staple"):
+        return apart(item)
+    return apart(item) + item.get("got", ticked(item) if item.get("done") else 0)
 
 
-def keep_bought(items, old, find, cooked=()):
+def left_over(item):
+    """Det som är köpt till veckan men inte behövs. Noll om det är en för liten del av förpackningen för att fråga om."""
+    left, size = _bought(item) - item["need"], next(iter(item.get("products") or []), {}).get("size") or 0
+    return left if left > 0 and left >= size * REST_SHARE else 0
+
+
+def eaten(dishes, taken):
+    """Så mycket som lagade rätter har använt av det som är köpt till veckan. taken är det som togs från skafferiet."""
+    return {_key(i["name"], i["unit"]): max(0, i["need"] - taken.get(identify(i["name"])[0], 0)) for i in combine(dishes)}
+
+
+def unclaimed(rests, old, used):
+    """Det som blev över när en rätt byttes bort och som ingen har svarat om, som rader till keep_bought."""
+    known = {rest_key(item) for item in old}
+    return [{"rest": key, "name": rest["namn"], "unit": rest["enhet"], "need": 0, "apart": rest["mangd"], "done": False,
+             "used": used.get(_key(rest["namn"], rest["enhet"]), 0)} for key, rest in rests.items() if key not in known]
+
+
+def keep_bought(items, old, find, used):
     """Det som redan är köpt följer med när samma vecka godkänns igen.
 
     Behövs det mer än så hamnar resten på listan, och find letar upp varan på nytt. Basvaror sköts av skafferiet.
-    Det som redan lagade rätter har använt räcker inte till fler. used är hur mycket av det som raden har räknat bort.
+    used är det som lagade rätter har använt. apart och got på raden är det som är köpt, före och med bocken.
     Returnerar det färska som också ligger i skafferiet men redan är köpt till veckan, som (vara, mängd).
     """
     covered = []
-    eaten = {_key(i["name"], i["unit"]): i["need"] for i in combine(cooked)}
-    before = {_key(i["name"], i["unit"]): i for i in old if not i["manual"] and not i.get("staple")}
+    # Har varan flera rader gäller den som inte är en basvara.
+    before = {_key(i["name"], i["unit"]): i for i in sorted(old, key=lambda i: not i.get("staple"))}
     for item in items:
-        last = before.get(_key(item["name"], item["unit"]))
-        counted = item.get("staple") and not item.get("fresh")  # Resten av det färska ligger inte i skafferiet.
-        used = eaten.get(_key(item["name"], item["unit"]), 0)
-        bought = _bought(last) - used + last.get("used", 0) if last and not item["pantry"] and not counted else 0
-        item["used"] = used
-        if bought > 0 and bought >= item["need"] * ENOUGH:
-            item |= {"done": True, "done_by": last["done_by"], "staple": False, "purchase": last.get("purchase")}
-            if last["done"]:  # Visa det som faktiskt köptes.
-                item |= {key: last.get(key) for key in ("products", "searched", "have", "missing")}
-                item["used"] = last.get("used", 0)
-        elif bought > 0:
-            compare(item, bought)
-            find(item)
-        if bought > 0 and item.get("fresh"):
+        key = _key(item["name"], item["unit"])
+        last, item["used"] = before.get(key), used.get(key, 0)
+        if not last or item.get("staple") and not item.get("fresh"):  # Resten av det färska ligger inte i skafferiet.
+            continue
+        bought = _bought(last) - item["used"] + last.get("used", 0)
+        if bought <= 0:
+            continue
+        always = item.get("always") or 0
+        if bought >= item["need"] * ENOUGH and not always:
+            item |= {"done": True, "done_by": last.get("done_by"), "staple": False, "pantry": False, "home": False,
+                     "have": None, "missing": 0, "apart": bought, "got": 0}
+            if last["done"] and not last.get("staple"):  # Visa det som faktiskt köptes.
+                got = last.get("got", ticked(last))
+                item |= {key: last.get(key) for key in ("products", "searched", "have", "missing", "purchase")}
+                item |= {"apart": bought - got, "got": got}
+        elif item.get("have") is not None or not item.get("home"):  # Finns det en okänd mängd hemma räcker den.
+            compare(item, bought + (item.get("have") or 0))
+            item["missing"] += always
+            item |= {"apart": bought, "home": not item["missing"], "pantry": not item["missing"]}
+            if item["missing"]:
+                find(item)
+        if item.get("fresh"):
             covered.append((item["name"], min(bought, item["need"])))
     return covered
 
 
+def leftovers(old, items, used):
+    """Det som blir över av det färska när listan görs om, som (rad, mängd). Noll om frågan inte behövs längre."""
+    rows = {_key(i["name"], i["unit"]): i for i in items}
+    for item in old:
+        key = _key(item["name"], item["unit"])
+        row = rows.get(key)
+        if row and _bought(item):
+            row["rest"] = rest_key(item)
+            yield row, left_over(row)
+        elif _bought(item):  # Ingen rätt behöver varan längre, så bara det som är ätet räknas bort.
+            yield item, left_over({**item, "need": used.get(key, 0) - item.get("used", 0)})
+
+
 def version(items):
     """Ändras när listan ser annorlunda ut, men inte när en vara bockas av."""
-    hidden = ("done", "done_by", "purchase", "stocked")
+    hidden = ("done", "done_by", "purchase", "stocked", "got", "apart")
     shown = [{key: value for key, value in item.items() if key not in hidden} for item in items]
     return hashlib.sha256(json.dumps(shown, sort_keys=True).encode()).hexdigest()[:12]
 

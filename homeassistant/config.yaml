@@ -1,6 +1,6 @@
 # Appen som tillägg i Home Assistant. Höj version när appen har ändrats, annars får ingen uppdateringen. Se docs/utveckla.md.
 name: Matbeställning
-version: "1.0.0"
+version: "1.0.1"
 slug: matbestallning
 description: Veckans måltider, recept och inköpslista utifrån butikens erbjudanden, köket och allergierna.
 url: https://github.com/Dinez666/matbest-llnings-app

@@ -1,0 +1,15 @@
+# Den färdiga appen, utan att hämta koden. Installera och uppdatera enligt README.
+name: matbestallning
+services:
+  matapp:
+    image: ghcr.io/dinez666/matbestallning-app:latest
+    env_file:
+      - path: .env # Behövs inte. Nycklarna fylls i i appen.
+        required: false
+    ports:
+      - "${PORT:-1356}:8000"
+    volumes:
+      - "${DATAMAPP:-./data}:/data" # Databasen och säkerhetskopiorna, på datorn.
+    extra_hosts:
+      - "host.docker.internal:host-gateway" # Så att Ollama på samma dator går att nå.
+    restart: unless-stopped

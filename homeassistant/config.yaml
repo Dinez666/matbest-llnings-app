@@ -1,0 +1,26 @@
+# Appen som tillägg i Home Assistant. Höj version när appen har ändrats, annars får ingen uppdateringen. Se docs/utveckla.md.
+name: Matbeställning
+version: "1.0.0"
+slug: matbestallning
+description: Veckans måltider, recept och inköpslista utifrån butikens erbjudanden, köket och allergierna.
+url: https://github.com/Dinez666/matbest-llnings-app
+image: ghcr.io/dinez666/matbestallning-app
+arch:
+  - amd64
+  - aarch64
+ports:
+  8000/tcp: 1356
+ports_description:
+  8000/tcp: Porten som ni öppnar appen på
+webui: http://[HOST]:[PORT:8000]/
+watchdog: http://[HOST]:[PORT:8000]/halsa
+# Appen stoppas medan Home Assistant säkerhetskopierar, så att databasen blir hel.
+backup: cold
+map:
+  # Hit kopieras databasen från en äldre installation, se app/starta.py.
+  - type: app_config
+    path: /import
+    read_only: true
+options: {}
+schema:
+  proxyadress: str?

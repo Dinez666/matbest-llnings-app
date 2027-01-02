@@ -1,0 +1,6 @@
+configuration:
+  proxyadress:
+    name: Proxy address
+    description: Leave empty on your home network. If the app is behind an https proxy, enter the proxy's address, for example 192.168.1.5 or 172.30.33.0/24.
+network:
+  8000/tcp: The port where you open the app

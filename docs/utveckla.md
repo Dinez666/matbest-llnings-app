@@ -12,7 +12,12 @@ ruff check .
 GitHub kör samma sak vid varje ändring, letar efter kända sårbarheter i
 beroendena och ser att containern går att bygga och starta. Går allt igenom i
 `main` läggs containern upp på `ghcr.io/dinez666/matbestallning-app`, där Unraid
-hämtar den.
+och Home Assistant hämtar den.
+
+**Ny version för Home Assistant.** Unraid hämtar alltid det senaste, men Home
+Assistant ser bara en uppdatering när `version` i `homeassistant/config.yaml` är höjd.
+Höj den i samma ändring som något i appen ändras, och skriv vad som är nytt i
+`homeassistant/CHANGELOG.md`. En version som redan är upplagd skrivs aldrig över.
 
 | Var | Vad |
 | --- | --- |
@@ -26,6 +31,7 @@ hämtar den.
 | `app/sprak.py`, `app/oversattningar/` | Språken. Den svenska texten är nyckeln, och testerna säger till om en översättning saknas |
 | `app/templates/`, `app/static/` | Mallar, utseende och skript |
 | `unraid/` | Mallen för Unraid och guiden till den |
+| `homeassistant/`, `repository.yaml` | Tillägget för Home Assistant och guiden till det |
 
 Det appen använder direkt står i `requirements.in`. Alla versioner, även av det
 som följer med på köpet, är låsta i `requirements.txt`. Ändra i den första och

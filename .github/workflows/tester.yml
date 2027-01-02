@@ -38,10 +38,21 @@ jobs:
           timeout 60 sh -c 'until curl --fail --silent http://127.0.0.1:1357/static/ikon.png -o /dev/null; do sleep 1; done'
           test "$(sudo stat -c %u:%g /tmp/unraid/matapp.db)" = 99:100
           docker run --rm matbest-llnings-app-matapp cat unraid.xml | cmp - unraid/matbestallning.xml
+      - name: Starta som Home Assistant gör, och flytta dit ett konto
+        run: |
+          curl --fail --silent --show-error -o /dev/null -d namn=Anna -d losenord=hemligt-ord -d igen=hemligt-ord http://127.0.0.1:1356/start
+          docker compose stop
+          sudo install -d /tmp/ha /tmp/ha-import
+          echo '{"proxyadress": "172.30.33.0/24"}' | sudo tee /tmp/ha/options.json
+          sudo cp data/matapp.db data/hemlig.nyckel /tmp/ha-import
+          docker run -d --name ha --init -p 1358:8000 -v /tmp/ha:/data -v /tmp/ha-import:/import:ro matbest-llnings-app-matapp
+          timeout 60 sh -c 'until curl --fail --silent http://127.0.0.1:1358/halsa; do sleep 1; done'
+          docker logs ha | grep "Databasen är importerad"
+          curl --silent -o /dev/null -w '%{redirect_url}' -d namn=Anna -d losenord=hemligt-ord http://127.0.0.1:1358/logga-in | grep -x http://127.0.0.1:1358/
       - if: failure()
-        run: docker compose logs; docker logs unraid
+        run: docker compose logs; docker logs unraid; docker logs ha
 
-  # Unraid hämtar appen härifrån.
+  # Unraid och Home Assistant hämtar appen härifrån.
   publicera:
     needs: [kod, container]
     if: github.ref == 'refs/heads/main'
@@ -56,5 +67,17 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-      - run: docker build --provenance=false -t "$IMAGE" .
+      - run: |
+          echo "VERSION=$(sed -n 's/^version: "\(.*\)"$/\1/p' homeassistant/config.yaml)" >> "$GITHUB_ENV"
+      - run: >
+          docker build --provenance=false -t "$IMAGE"
+          --label io.hass.type=app --label io.hass.arch=amd64 --label "io.hass.version=${VERSION:?}" .
       - run: docker push "$IMAGE"
+      - name: Ny version för Home Assistant, om den inte redan finns
+        run: |
+          NUMBERED="${IMAGE%:latest}:$VERSION"
+          if docker manifest inspect "$NUMBERED" > /dev/null 2>&1; then
+            echo "$VERSION finns redan. Höj version i homeassistant/config.yaml om Home Assistant ska få ändringen."
+          else
+            docker tag "$IMAGE" "$NUMBERED" && docker push "$NUMBERED"
+          fi

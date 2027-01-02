@@ -1,0 +1,6 @@
+configuration:
+  proxyadress:
+    name: Proxyns adress
+    description: Lämna tomt på hemmanätet. Ligger appen bakom en proxy med https, skriv proxyns adress, till exempel 192.168.1.5 eller 172.30.33.0/24.
+network:
+  8000/tcp: Porten som ni öppnar appen på

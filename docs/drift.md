@@ -5,6 +5,9 @@
 [Docker och portar](#docker-och-portar) · [Uppdatera](#uppdatera) · [Databasen](#databasen) ·
 [Behörigheter](#behörigheter) · [Säkerhet på nätverket](#säkerhet-på-nätverket)
 
+Det här gäller Docker Compose. För Unraid och Home Assistant finns egna guider:
+[Unraid](../unraid/README.md) och [Home Assistant](../homeassistant/DOCS.md).
+
 ## Docker och portar
 
 Docker Compose behöver vara version 2.24 eller senare, se `docker compose version`.

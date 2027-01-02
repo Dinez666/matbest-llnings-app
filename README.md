@@ -74,7 +74,10 @@ docker compose up -d --build
 första kontot blir administratör. Sedan hjälper en guide er med nycklar, familj
 och butik.
 
-Kör ni Unraid finns [en färdig mall](unraid/README.md).
+Det finns två andra sätt att installera, om de passar er bättre:
+
+- **Unraid:** [en färdig mall](unraid/README.md)
+- **Home Assistant OS:** [ett tillägg](homeassistant/DOCS.md), med flytt av det ni redan har
 
 **Använd appen bara på hemmanätet.** Öppna den inte mot internet, för den skickar
 lösenord okrypterat om den inte ligger bakom en proxy med https.
@@ -203,6 +206,7 @@ har sparat finns kvar.
 - [Så fungerar det](docs/sa-fungerar-det.md): allergier, priser och vad som skickas till AI:n
 - [Beställning och säkerhet](docs/bestallning.md): varför appen inte loggar in hos butikerna
 - [Unraid](unraid/README.md): installera med mall
+- [Home Assistant](homeassistant/DOCS.md): installera som tillägg, och flytta dit
 - [Utveckla](docs/utveckla.md): tester och hur koden är uppdelad
 
 ## Licens

@@ -72,6 +72,7 @@ def test_old_boxes_are_shown_and_notified_once(client, home, app, lager):
     assert code in page and "action: notify.mobile_app_bo" in page
     client.post("/kopplingar/notiser/prova")
     assert home.sent.pop()[1]["text"] == "Notiserna fungerar."
+    assert code in t.keys.secrets()  # Stryks om någon råkar klistra in den bland önskemålen till AI:n.
     t.boxes.remind(t.notices, NOON.replace(hour=3))
     assert not home.sent
     home.status = 500

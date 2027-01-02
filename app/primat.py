@@ -12,7 +12,8 @@ PAGE_SIZE = 200  # Gratisnivåns högsta antal rader per anrop.
 MAX_PAGES = 10
 BATCH_SIZE = 100  # Högsta antalet varor i ett anrop till /batch.
 ROWS_PER_TERM = 10
-REGLER = Regler(name="Primat", daily=2000, reserve=300, least=400, together=1, offers_guess=800,
+MINUTE = 60  # Gränsen på 60 anrop gäller per minut, så längre än så behöver ingen vänta.
+REGLER = Regler(name="Primat", quota=2000, reserve=300, least=400, together=1, offers_guess=800,
                 refresh_after=timedelta(days=7), price_max_age=timedelta(days=14),
                 no_hits_max_age=timedelta(days=1),  # Ett tomt svar kostar inga rader.
                 cost=lambda terms, known, offers: terms * ROWS_PER_TERM + known + offers)
@@ -78,7 +79,11 @@ class Primat:
         if code == "place_not_found":
             return None
         if code in MESSAGES:
-            raise PrimatError(_(MESSAGES[code]))
+            error = PrimatError(_(MESSAGES[code]))
+            if code == "rate_limited":
+                wait = response.headers.get("Retry-After", "")
+                error.wait = max(1, min(int(wait), MINUTE)) if wait.isdecimal() else MINUTE
+            raise error
         raise PrimatError(_("Primat svarade med ett fel ({code}).", code=f"{response.status_code} {code}".strip()))
 
     def stores(self):

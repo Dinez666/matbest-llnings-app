@@ -14,7 +14,7 @@
     {% if prices.complete %}<strong>{{ _("Allt är uppdaterat.") }}</strong> {{ _("Nästa uppdatering {when}.", when=prices.days | om_dagar) }}
     {% elif prices.waiting %}{{ _("Resten hämtas när ni har en godkänd vecka.") }}
     {% else %}<strong>{% if prices.days > 1 %}{{ _("Fullt uppdaterad ungefär {when}.", when=prices.days | om_dagar) }}{% else %}{{ _("Fullt uppdaterad {when}.", when=prices.days | om_dagar) }}{% endif %}</strong>{% endif %}</p>
-  <p class="hjalp">{{ _("Appen hämtar priserna själv efter kl. 22, med det som är kvar av dagens gratiskvot.") }} {% if land_of(store.key) == "dk" %}{{ _("Prej ger 25 anrop per dygn, och {left} är kvar. Många varor hämtas i samma anrop.", left=left) }}{% else %}{{ _("Kända varor matchas på artikelnumret och kostar bara en rad var.") }}{% endif %}</p>
+  <p class="hjalp">{{ _("Appen hämtar priserna själv efter kl. 22, med det som är kvar av gratiskvoten.") }} {% if land_of(store.key) == "dk" %}{{ _("Prej ger 200 anrop i veckan, och {left} är kvar. Många varor hämtas i samma anrop.", left=left) }}{% else %}{{ _("Kända varor matchas på artikelnumret och kostar bara en rad var.") }}{% endif %}</p>
   <div class="rad hamta">
     <form method="post" action="/erbjudanden/i-forvag"><button type="submit" class="svag">{{ ikon("download") }}{{ _("Hämta priser nu") }}</button></form>
     <form method="post" action="/erbjudanden/hamta"><button type="submit" class="svag">{{ ikon("refresh") }}{{ _("Hämta om erbjudandena") }}</button></form>

@@ -7,6 +7,7 @@ from fastapi.responses import JSONResponse
 
 from .. import inkop, installningar
 from ..homeassistant import HomeAssistantFel
+from ..lander import of
 from ..prisdata import Varusok
 from ..skafferi import compare, identify, today
 from ..sprak import _
@@ -43,16 +44,21 @@ def routes(app, t, page):
                     **view(t.labels.mark(items, settings)), **context)
 
     def list_page(request, **context):
-        plan = t.week.plan()
+        plan, info, store = t.week.plan(), lager.value("inkopsinfo", {}), t.store()
+        approved = plan and plan["godkand"] and info.get("plan") == plan["id"]
+        # Listan går att göra om så länge veckan gäller, men i ett annat land heter varorna något annat.
+        again = bool(approved and store and of(store["key"]) == of(info.get("nyckel")))
 
         def view(items):
             buy = [i for i in items if not i.get("pantry")]
             inkop.note_last_price(buy, lager.last_prices())
+            waiting = [i for i in buy if not i["manual"] and not i["done"] and not i.get("searched")]
             return {"buy": buy, "ask": [i for i in items if i.get("pantry") and not i.get("home")],
                     "home": [i for i in items if i.get("home")], "total": inkop.total(buy),
                     "stopped": [i for i in items if i["stops"]],
                     "linked": any(i.get("products") and i["products"][0].get("link") for i in buy),
-                    "changed": bool(plan and not plan["godkand"])}
+                    "changed": bool(plan and not plan["godkand"]), "waiting": len(waiting) if again else 0,
+                    "moved": store["name"] if again and info.get("nyckel") not in (None, store["key"]) else None}
 
         return shopping_page(request, "inkop.html", view, **context)
 

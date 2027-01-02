@@ -3,11 +3,13 @@
 import sqlite3
 from contextlib import closing
 from datetime import datetime, timedelta
+from types import SimpleNamespace
 
 import httpx
 import pytest
 from fastapi.testclient import TestClient
 
+from app import prisdata
 from app.ai import Ai
 from app.kalender import SWEDEN
 from app.lager import Lager
@@ -143,6 +145,60 @@ def test_the_list_keeps_its_store_when_the_family_changes_store(client, app, fak
     client.post(f"/inkop/{find(lager, 'nötfärs')['id']}/byt", data={"produkt": "2"})
     assert "salt" in lager.value("sok:willys:1001") and lager.value("sok:coop:2001") is None
     assert lager.value("varuval") == {"willys:1001": {"nötfärs": "2"}}
+
+
+def test_missing_prices_can_be_fetched_again(client, member, app, fake, fake_ai, lager):
+    """Veckan är redan godkänd när kvoten tar slut, så utan knappen gick det inte att göra om listan."""
+    prepare(client)
+    fake_ai.answers = [[dish("1-middag", "Ett", ingredient("nötfärs"), ingredient("potatis")),
+                        dish("2-middag", "Två", ingredient("gul lök"))]]
+    assert plan(client, app) == ""
+    fake.error = "daily_row_budget_exceeded"
+    client.post("/veckoplan/godkann")
+    assert "gratiskvot" in wait(app)
+    page = client.get("/inkop").text
+    again = 'action="/veckoplan/godkann"'
+    assert "3 varor är inte uppslagna i butiken än." in page and again in page
+    assert again not in member.get("/inkop").text  # Bara den som planerar får godkänna.
+    fake.error = None
+    tick(client, lager, "gul lök")
+    approve(client, app)
+    page = client.get("/inkop").text
+    assert find(lager, "nötfärs")["products"] and find(lager, "gul lök")["done"]
+    # Potatisen finns inte i butiken, och det blir inte bättre av att försöka igen.
+    assert find(lager, "potatis")["searched"] and again not in page
+
+
+def test_a_long_list_waits_for_the_shop(client, app, fake, fake_ai, lager, monkeypatch):
+    """Primat tillåter 60 anrop i minuten, och två veckor kan ha fler nya varor än så."""
+    prepare(client, days="1")
+    fake_ai.answers = [[dish("1-middag", "Ett", ingredient("nötfärs"), ingredient("gul lök"))]]
+    assert plan(client, app) == ""
+    fake.error, waits = "rate_limited", []
+
+    def sleep(seconds):
+        waits.append(seconds)
+        fake.error = "rate_limited" if len(waits) < 3 else None
+
+    monkeypatch.setattr(prisdata, "time", SimpleNamespace(sleep=sleep))
+    approve(client, app)
+    assert waits == [60] * 3 and all(i["products"] for i in lager.shopping())
+    # Den som står och väntar på sidan får ett besked direkt.
+    fake.error = "rate_limited"
+    client.post(f"/inkop/{find(lager, 'nötfärs')['id']}/byt", data={"produkt": "2"})
+    assert len(waits) == 3
+
+
+def test_the_list_can_be_made_again_for_another_store(client, app, fake_ai, lager):
+    prepare(client, days="1")
+    week(client, app, fake_ai, dish("1-middag", "Ett", ingredient("nötfärs")))
+    client.post("/butik", data={"butik": "coop:2001"})
+    page = client.get("/inkop").text
+    assert "Listan gäller Willys Sävja Eken, men ni har bytt till Coop Uppsala Centrum." in page and "Gör om listan" in page
+    approve(client, app)
+    assert lager.value("inkopsinfo")["nyckel"] == "coop:2001" and "Gör om listan" not in client.get("/inkop").text
+    client.post("/butik", data={"butik": "dk:netto"})  # Rätterna har svenska ord, så de går inte att slå upp i Danmark.
+    assert "Gör om listan" not in client.get("/inkop").text
 
 
 def test_the_page_follows_the_work_without_reloading(client, member, app):

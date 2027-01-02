@@ -1,4 +1,4 @@
-"""Danska butiker: Prej, kvoten på 25 anrop, danska varor och danska ord i allergispärrarna."""
+"""Danska butiker: Prej, kvoten på 200 anrop i veckan, danska varor och danska ord i allergispärrarna."""
 
 import re
 from datetime import datetime, timedelta, timezone
@@ -27,8 +27,8 @@ CATALOGUE = [("Hakket oksekød 8-12%", 400, "g", 4000, "Kød & fisk", {"is_offer
 class FakePrej:
     """Svarar som Prejs egen beskrivning (openapi.json), och räknar anrop som den."""
 
-    def __init__(self, left=25):
-        self.left, self.calls, self.terms, self.status = left, [], [], None
+    def __init__(self, left=200):
+        self.left, self.calls, self.terms, self.status, self.weekly = left, [], [], None, True
 
     def price(self, number, whole=True):
         _name, quantity, unit, price, _category, extra = CATALOGUE[number]
@@ -49,7 +49,7 @@ class FakePrej:
         if self.status:
             return httpx.Response(self.status, json={"error": "x"})
         if self.left <= 0:
-            return httpx.Response(429, json={"scope": "daily", "error": "x"})
+            return httpx.Response(429, json={"scope": "weekly" if self.weekly else "daily", "error": "x"})
         self.left -= 1
         self.calls.append(path)
         if path == "/products/search-batch":
@@ -71,7 +71,9 @@ class FakePrej:
                 for n, normal in ((0, 5000), (3, None))]}
         else:
             body = {"chains": []}
-        return httpx.Response(200, json=body, headers={"X-RateLimit-Remaining-Day": str(self.left)})
+        # Med en kvot per vecka visar huvudet för dygnet resten av veckans anrop.
+        week = {"X-RateLimit-Remaining-Week": str(self.left)} if self.weekly else {}
+        return httpx.Response(200, json=body, headers={"X-RateLimit-Remaining-Day": str(self.left), **week})
 
 
 @pytest.fixture
@@ -142,24 +144,40 @@ def test_a_nearly_empty_quota_is_left_for_the_family(lager, source, fake_prej):
     source.check()
     lager.set(prej.QUOTA_KEY, {**lager.value(prej.QUOTA_KEY), "kvar": 9})
     fake_prej.calls.clear()
-    with pytest.raises(Exception, match="gratiskvot hos Prej"):
+    with pytest.raises(Exception, match="gratiskvoten hos Prej"):
         prefetch(lager, source).run()
     assert fake_prej.calls == []
 
 
-def test_the_quota_is_counted_per_day_and_key(lager, source, fake_prej):
-    assert source.rows_left() == 25
+def test_the_quota_is_counted_per_week_and_key(lager, source, fake_prej):
+    assert source.rows_left() == 200
     source.check()
-    assert source.rows_left() == 24
+    assert source.rows_left() == 199
     fake_prej.left = 0
+    for _twice in range(2):  # Andra gången frågar appen inte ens.
+        with pytest.raises(PrejError, match="på måndag"):
+            source.check()
+        assert source.rows_left() == 0
+    assert Prej("prej_annan", lager).rows_left() == 200
+    monday = datetime.fromisoformat(lager.value(prej.QUOTA_KEY)["till"]).date()
+    today = datetime.now(timezone.utc).date()
+    assert monday.weekday() == 0 and today < monday <= today + timedelta(days=7)
+    lager.set(prej.QUOTA_KEY, {**lager.value(prej.QUOTA_KEY), "till": today.isoformat()})
+    assert source.rows_left() == 200
+
+
+def test_a_key_with_a_daily_quota_starts_again_the_next_day(lager, source, fake_prej):
+    fake_prej.weekly, fake_prej.left = False, 1
+    source.check()
+    tomorrow = (datetime.now(timezone.utc).date() + timedelta(days=1)).isoformat()
+    assert lager.value(prej.QUOTA_KEY)["till"] == tomorrow and source.rows_left() == 0
     with pytest.raises(PrejError, match="i morgon"):
         source.check()
-    assert source.rows_left() == 0
-    with pytest.raises(PrejError):  # Frågar inte ens när kvoten är slut.
-        source.check()
-    assert Prej("prej_annan", lager).rows_left() == 25
-    lager.set(prej.QUOTA_KEY, {**lager.value(prej.QUOTA_KEY), "datum": "2020-01-01"})
-    assert source.rows_left() == 25
+
+
+def test_the_count_from_an_older_version_is_ignored(lager, source):
+    lager.set(prej.QUOTA_KEY, {"datum": datetime.now(timezone.utc).date().isoformat(), "nyckel": source._owner(), "kvar": 0})
+    assert source.rows_left() == 200
 
 
 def test_a_wrong_key_is_explained(source, fake_prej):

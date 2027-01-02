@@ -9,7 +9,7 @@ from .ai import AiFel
 from .installningar import MEALS
 from .kalender import plan_dates, plan_entries
 from .mealie import MealieFel
-from .prisdata import Varusok, current
+from .prisdata import MAX_WAITS, Varusok, current
 from .priskalla import PrisFel
 from .recept import SITES
 from .skafferi import identify, today
@@ -201,7 +201,8 @@ class Veckan:
         """Gör inköpslistan och skickar veckan vidare till kalendern och Mealie."""
         t, lager = self.t, self.lager
         same_week = lager.value("inkopsinfo", {}).get("plan") == plan["id"]
-        search, choices = Varusok(lager, t.source(store["key"]), store["key"]), lager.value("varuval", {}).get(store["key"], {})
+        search = Varusok(lager, t.source(store["key"]), store["key"], MAX_WAITS)
+        choices = lager.value("varuval", {}).get(store["key"], {})
         cooked = {e["ratt"]["plats"] for e in plan_entries(plan) if t.pantry.is_cooked(e)}
         items = inkop.combine(dish for dish in plan["ratter"] if dish["plats"] not in cooked)  # Det lagade är redan köpt.
         t.pantry.mark(items, plan["id"])

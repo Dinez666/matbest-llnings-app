@@ -2,6 +2,7 @@
 
 import re
 import threading
+import time
 from datetime import datetime, timedelta, timezone
 
 from . import inkop, installningar
@@ -14,6 +15,7 @@ NAMES_MAX_AGE = timedelta(days=60)  # Sedan görs sökningen om, så att nya var
 EMPTY_MAX_AGE = timedelta(days=7)  # Så länge sparas en sökning utan träffar.
 USED_WITHIN = timedelta(days=45)
 PRODUCTS_PER_TERM = 2  # Så många av de bästa varorna får nytt pris. Resten är alternativ under Byt vara.
+MAX_WAITS = 5  # Så många gånger väntar ett bakgrundsarbete när det har gjort för många anrop på en minut.
 
 
 def _expired(until, now):
@@ -96,8 +98,9 @@ class Varusok:
 
     _saving = threading.Lock()
 
-    def __init__(self, lager, source, store_key):
-        self.lager, self.source, self.rules, self.store_key = lager, source, source.rules, store_key
+    def __init__(self, lager, source, store_key, waits=0):
+        """waits är hur många gånger sökningen får vänta ut gränsen per minut. Den som väntar på en sida får hellre ett fel."""
+        self.lager, self.source, self.rules, self.store_key, self.waits = lager, source, source.rules, store_key, waits
         self.key, self.now, self.error, self.changed = f"sok:{store_key}", datetime.now(timezone.utc), "", {}
         self.saved = self._load()
         self.offers = {row["product_id"]: row for row in current(lager.value(f"erbjudanden:{store_key}"), self.now)
@@ -116,13 +119,23 @@ class Varusok:
     def _set(self, term, **changes):
         self.saved[term] = self.changed[term] = {**self.saved.get(term, {}), **changes}
 
+    def _ask(self, call, *args):
+        while True:
+            try:
+                return call(*args)
+            except PrisFel as error:
+                if not error.wait or not self.waits:
+                    raise
+                self.waits -= 1
+                time.sleep(error.wait)
+
     def fetch(self, *terms):
         """Söker på nytt. Returnerar hur mycket av kvoten som gick åt."""
         try:
             if self.rules.together > 1:
-                found = self.source.search_many(terms, self.store_key)
+                found = self._ask(self.source.search_many, terms, self.store_key)
             else:
-                found = {term: self.source.search(term, self.store_key) for term in terms}
+                found = {term: self._ask(self.source.search, term, self.store_key) for term in terms}
         except PrisFel as error:
             self.error = str(error)
             return 0
@@ -147,7 +160,7 @@ class Varusok:
             ids = wanted
             included.append(term)
         try:
-            found = self.source.known(self.store_key, list(ids)) if ids else {}
+            found = self._ask(self.source.known, self.store_key, list(ids)) if ids else {}
         except PrisFel as error:
             self.error = str(error)
             return 0

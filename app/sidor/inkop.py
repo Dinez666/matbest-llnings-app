@@ -7,6 +7,7 @@ from fastapi.responses import JSONResponse
 
 from .. import inkop, installningar
 from ..homeassistant import HomeAssistantFel
+from ..lander import of
 from ..prisdata import Varusok
 from ..skafferi import compare, identify, today
 from ..sprak import _
@@ -43,18 +44,23 @@ def routes(app, t, page):
                     **view(t.labels.mark(items, settings)), **context)
 
     def list_page(request, **context):
-        plan = t.week.plan()
+        plan, info, store = t.week.plan(), lager.value("inkopsinfo", {}), t.store()
+        approved = plan and plan["godkand"] and info.get("plan") == plan["id"]
+        # Listan går att göra om så länge veckan gäller, men i ett annat land heter varorna något annat.
+        again = bool(approved and store and of(store["key"]) == of(info.get("nyckel")))
 
         def view(items):
             buy = [i for i in items if not i.get("pantry")]
             inkop.note_last_price(buy, lager.last_prices())
+            waiting = [i for i in buy if not i["manual"] and not i["done"] and not i.get("searched")]
             return {"buy": buy, "ask": [i for i in items if i.get("pantry") and not i.get("home")],
                     "home": [i for i in items if i.get("home")], "total": inkop.total(buy),
                     "stopped": [i for i in items if i["stops"]],
                     "linked": any(i.get("products") and i["products"][0].get("link") for i in buy),
-                    "changed": bool(plan and not plan["godkand"])}
+                    "changed": bool(plan and not plan["godkand"]), "waiting": len(waiting) if again else 0,
+                    "moved": store["name"] if again and info.get("nyckel") not in (None, store["key"]) else None}
 
-        return shopping_page(request, "inkop.html", view, **context)
+        return shopping_page(request, "inkop.html", view, rests=[rest["namn"] for rest in pantry.rests().values()], **context)
 
     @app.get("/inkop")
     def show_shopping(request: Request):
@@ -121,7 +127,9 @@ def routes(app, t, page):
                     old = {"nyckel": key, "mangd": size, "enhet": item["unit"]} if size else {"nyckel": key, "fore": None}
                     pantry.take_back(item.get("stocked", old))
             if not staple and not item["manual"]:
-                pantry.note_rest(item, done)
+                item["got"] = inkop.ticked(item) if done else 0
+                lager.update_shopping(item_id, {"got": item["got"]})
+                pantry.note_rest(item, inkop.left_over(item))
             return True
 
     @app.post("/inkop/alla-klara")
@@ -148,29 +156,33 @@ def routes(app, t, page):
         if measured is not None:
             pantry.set_amount(item["name"], measured, item["unit"])
             # Spaghetti och penne delar på samma pasta.
-            others = sum(i["need"] for i in lager.shopping()
-                         if i["id"] != item_id and i.get("home") and identify(i["name"])[0] == key)
-            compare(item, measured - others)
+            left = measured - sum(i["need"] for i in lager.shopping()
+                                  if i["id"] != item_id and i.get("home") and identify(i["name"])[0] == key)
         elif finns:
             pantry.set_home(item["name"])
-            compare(item, None)
+            left = None
         else:
             pantry.remove(key)
-            compare(item, 0)
+            left = 0
+        minimum = pantry.minimum().get(key)
+        if minimum and not item["dishes"]:  # Ingen rätt behöver varan, så bara den lägsta mängden avgör. Se restock nedan.
+            item |= {"need": minimum["mangd"], "have": left, "home": True, "missing": 0}
+        else:
+            compare(item, left)
         if not item["home"]:
             item["staple"] = True
-            # Det som alltid ska finnas hemma köps utöver veckans behov.
-            if item.get("always") and item["need"] != item["always"]:
-                item["missing"] += item["always"]
             if store_key:
                 search = Varusok(lager, t.source(store_key), store_key)
                 inkop.find_products(item, t.family() or installningar.DEFAULTS, search,
                                     lager.value("varuval", {}).get(store_key, {}))
                 search.save()
                 t.labels.check_now(item, allergens())
+        if inkop.apart(item):  # Svaret gäller allt som finns hemma, även det som redan är köpt till veckan.
+            pantry.spare([(item["name"], -inkop.apart(item))])
         lager.update_shopping(item_id, {"pantry": item["home"], "staple": True, "home": item["home"], "have": item["have"],
-                                        "missing": item["missing"], "products": item.get("products", []),
-                                        "searched": item.get("searched", False)})
+                                        "need": item["need"], "missing": item["missing"], "always": 0, "apart": 0,
+                                        "products": item.get("products", []), "searched": item.get("searched", False)})
+        t.week.restock()  # Det som alltid ska finnas hemma köps utöver veckans behov.
         return go("/inkop")
 
     @app.post("/inkop/{item_id}/extra")

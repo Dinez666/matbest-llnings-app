@@ -39,7 +39,7 @@ Det här skiljer länderna åt:
 | | Sverige | Danmark |
 | --- | --- | --- |
 | Gratis nyckel för priser | [Primat](https://primat.nu/konto) | [Prej](https://prej.dk/api), för privat bruk |
-| Gratis per dygn | 2 000 rader | 25 anrop, som vart och ett hämtar många varor |
+| Gratis | 2 000 rader per dygn | 200 anrop i veckan, som vart och ett hämtar många varor |
 | Ni väljer | En butik, på ort, postnummer eller namn | En kedja, eftersom priserna gäller hela kedjan |
 | Medlemspriser | ja | nej |
 | Länk till varan hos butiken | ja | nej |

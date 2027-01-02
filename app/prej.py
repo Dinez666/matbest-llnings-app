@@ -1,6 +1,6 @@
 """Hämtar danska priser och erbjudanden från Prej (https://prej.dk/api).
 
-Gratisnivån ger 25 anrop per dygn, så varje anrop hämtar så mycket som får plats. Priserna gäller en hel kedja och
+Gratisnivån ger 200 anrop i veckan, så varje anrop hämtar så mycket som får plats. Priserna gäller en hel kedja och
 inte en enskild butik. Svaren görs om till samma form som Primats, så att resten av appen inte märker någon skillnad.
 """
 
@@ -35,7 +35,7 @@ def _cost(terms, known, offers):
             + math.ceil(offers / OFFERS_PER_CALL) + math.ceil(offers / KNOWN_PER_CALL))
 
 
-REGLER = Regler(name="Prej", daily=25, reserve=8, least=5, together=2 * TERMS_PER_CALL, offers_guess=500,
+REGLER = Regler(name="Prej", quota=200, reserve=8, least=5, together=2 * TERMS_PER_CALL, offers_guess=500,
                 # Ett enda anrop förnyar 500 varor, så priserna kan förnyas varje kväll.
                 refresh_after=timedelta(hours=22), price_max_age=timedelta(days=2), no_hits_max_age=timedelta(days=7),
                 cost=_cost)
@@ -113,30 +113,41 @@ class Prej:
         """Kvoten hör till nyckeln, så en ny nyckel börjar om."""
         return hashlib.sha256(self.key.encode()).hexdigest()[:12]
 
-    @staticmethod
-    def _today():
-        return datetime.now(timezone.utc).date().isoformat()
+    def _saved(self):
+        """Det som var kvar vid det senaste svaret, eller inget om kvoten har börjat om sedan dess."""
+        saved = self.lager.value(QUOTA_KEY, {})
+        today = datetime.now(timezone.utc).date().isoformat()
+        return saved if saved.get("nyckel") == self._owner() and saved.get("till", "") > today else {}
+
+    def _save(self, left, weekly=True):
+        """Gratiskvoten börjar om natten till måndag. En betald nyckel kan ha en kvot per dygn."""
+        today = datetime.now(timezone.utc).date()
+        again = today + timedelta(days=7 - today.weekday() if weekly else 1)
+        self.lager.set(QUOTA_KEY, {"till": again.isoformat(), "nyckel": self._owner(), "kvar": left, "vecka": weekly})
 
     def rows_left(self):
-        """Anrop som är kvar i dag. Prej tar betalt även för den frågan, så appen räknar själv efter varje svar."""
-        saved = self.lager.value(QUOTA_KEY, {})
-        current = saved.get("datum") == self._today() and saved.get("nyckel") == self._owner()
-        return saved["kvar"] if current else REGLER.daily
+        """Anrop som är kvar. Prej tar betalt även för den frågan, så appen räknar själv efter varje svar."""
+        return self._saved().get("kvar", REGLER.quota)
 
     def _count(self, response):
+        """Huvudet för dygnet visar det som går att använda i dag. Med en kvot per vecka är det resten av veckans."""
         with self._counting:
             left = response.headers.get("X-RateLimit-Remaining-Day", "")
-            left = int(left) if left.isdecimal() else max(0, self.rows_left() - 1)
-            self.lager.set(QUOTA_KEY, {"datum": self._today(), "nyckel": self._owner(), "kvar": left})
+            counted = left.isdecimal()
+            self._save(int(left) if counted else max(0, self.rows_left() - 1),
+                       weekly=not counted or "X-RateLimit-Remaining-Week" in response.headers)
+
+    def _spent(self, weekly):
+        return PrejError(_("Veckans gratiskvot hos Prej är slut. Försök igen på måndag.") if weekly
+                         else _("Dagens gratiskvot hos Prej är slut. Försök igen i morgon."))
 
     # Anrop
 
     def _get(self, path, params):
         if not self.key:
             raise PrejError(_("Ingen Prej-nyckel är inlagd. Fyll i den under Mer, Nycklar."))
-        spent = _("Dagens gratiskvot hos Prej är slut. Försök igen i morgon.")
         if self.rows_left() <= 0:  # Ett anrop till skulle ändå nekas.
-            raise PrejError(spent)
+            raise self._spent(self._saved()["vecka"])
         try:
             response = self.http.get(path, params=params, headers={"Authorization": f"Bearer {self.key}"})
         except httpx.HTTPError:
@@ -150,8 +161,9 @@ class Prej:
         if response.status_code == 429:
             if body.get("scope") == "burst":
                 raise PrejError(_("För många anrop till Prej just nu. Vänta en minut och försök igen."))
-            self.lager.set(QUOTA_KEY, {"datum": self._today(), "nyckel": self._owner(), "kvar": 0})
-            raise PrejError(spent)
+            weekly = body.get("scope") != "daily"
+            self._save(0, weekly)
+            raise self._spent(weekly)
         self._count(response)
         if not response.is_success or not isinstance(body, dict):
             raise PrejError(_("Prej svarade med ett fel ({code}).", code=response.status_code))

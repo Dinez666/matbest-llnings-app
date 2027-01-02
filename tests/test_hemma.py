@@ -90,6 +90,52 @@ def test_the_fridge_is_used_before_the_freezer(client, app, fake_ai, pantry):
     assert left(pantry, "nötfärs") == {"nötfärs|frys": (200, 200)}
 
 
+def test_an_answer_on_the_list_keeps_the_fridge_and_the_freezer_apart(client, app, lager, fake_ai, pantry):
+    """Svaret gäller allt som finns hemma. Det som skiljer tas från kylen, för den används först."""
+    prepare(client)
+    put(client, "nötfärs", "500", place="frys")
+    put(client, "nötfärs", "200", date=START)
+    week(client, app, fake_ai, ingredient("nötfärs", 1500))
+    frozen, chilled = ("nötfärs|frys", 500), ("nötfärs|kyl", 200)
+    for answer, rows in (("700", {frozen, chilled}), ("650", {frozen, ("nötfärs|kyl", 150)}),
+                         ("800", {frozen, ("nötfärs|kyl", 300)}), ("400", {("nötfärs|frys", 400)}),
+                         ("600", {("nötfärs|frys", 600)})):
+        client.post(f"/inkop/{item(lager, 'nötfärs')['id']}/hemma", data={"mangd": answer})
+        assert {(row["nyckel"], row["mangd"]) for row in pantry.all()} == rows
+        assert item(lager, "nötfärs")["missing"] == 1500 - int(answer)
+    row, = pantry.all()
+    assert row["bast_fore"] == str(TODAY + timedelta(days=90))
+
+
+def test_new_food_replaces_what_is_out_of_date(client, app, lager, fake_ai, pantry):
+    """Annars läggs den nya färsen ihop med den gamla, och då räknas även den som utgången."""
+    prepare(client)
+    put(client, "nötfärs", "500", date=TODAY - timedelta(days=2))
+    put(client, "nötfärs", "800", date=TODAY + timedelta(days=9))
+    row, = pantry.all()
+    assert (row["mangd"], row["bast_fore"]) == (800, str(TODAY + timedelta(days=9)))
+    week(client, app, fake_ai, ingredient("nötfärs"))
+    assert item(lager, "nötfärs")["home"]
+    put(client, "nötfärs", "100", date=TODAY + timedelta(days=5))  # Det som inte har gått ut läggs ihop som förut.
+    row, = pantry.all()
+    assert (row["mangd"], row["bast_fore"]) == (900, str(TODAY + timedelta(days=5)))
+
+
+def test_what_is_bought_is_kept_apart_from_what_is_out_of_date(client, app, lager, fake_ai, pantry, monkeypatch):
+    """Den gamla ketchupen står kvar i kylen tills någon säger att den är slängd. Den nya räknas som hemma."""
+    monkeypatch.setitem(PRODUCTS, "ketchup", [product("12", "Ketchup", 25, 1000)])
+    prepare(client)
+    put(client, "ketchup", "300", date=TODAY - timedelta(days=1))
+    week(client, app, fake_ai, ingredient("ketchup", 200))
+    path = f"/inkop/{item(lager, 'ketchup')['id']}"
+    for action, data, new in (("klar", {"klar": "1"}, {"ketchup": 1000}), ("klar", {"klar": "0"}, {}),
+                              ("hemma", {"mangd": "150"}, {"ketchup": 150}), ("hemma", {"finns": "1"}, {"ketchup": None})):
+        client.post(f"{path}/{action}", data=data)
+        assert {row["nyckel"]: row["mangd"] for row in pantry.all()} == {"ketchup|kyl": 300, **new}
+    client.post("/veckoplan/godkann")
+    assert wait(app) == "" and item(lager, "ketchup")["home"]
+
+
 def test_rows_can_be_moved_and_merged(client, pantry):
     put(client, "nötfärs", "300", place="frys")
     put(client, "nötfärs", "200", date=TODAY)
@@ -261,6 +307,110 @@ def test_both_the_week_and_the_minimum_are_bought(client, app, lager, fake_ai, p
     found = item(lager, "spaghetti")
     assert (found["missing"], found["products"][0]["count"]) == (1000, 2)
     assert len([i for i in lager.shopping() if "pa" in i["name"].lower()]) == 1
+
+
+@pytest.fixture
+def coffee(client, lager, monkeypatch):
+    """Det ska alltid finnas minst 1 kg kaffe hemma. Det finns 400 g, och ingen rätt använder det."""
+    monkeypatch.setitem(PRODUCTS, "kaffe", [product("50", "Kaffe", 50, 100)])
+    prepare(client)
+    put(client, "kaffe", "400", place="skafferi")
+    client.post("/skafferi/alltid", data={"vara": "kaffe", "minst": "1000", "enhet": "g"})
+
+    def answer(**data):
+        """Svarar på frågan på inköpslistan. Returnerar hur många gram och paket som ska köpas."""
+        if data:
+            client.post(f"/inkop/{item(lager, 'Kaffe')['id']}/hemma", data=data)
+        row, = lager.shopping()
+        return (0, 0) if row["home"] else (row["missing"], row["products"][0]["count"])
+    return answer
+
+
+def test_an_answer_about_the_amount_fills_up_to_the_minimum(coffee, client):
+    assert coffee() == (600, 6)
+    for amount, buy in (("400", (600, 6)), ("600", (400, 4)), ("150", (850, 9)), ("0", (1000, 10)), ("1000", (0, 0)),
+                        ("300", (700, 7))):
+        assert coffee(mangd=amount) == buy, amount
+    assert coffee(finns="1") == (0, 0)  # Mängden är okänd, så det räknas som att det räcker.
+    assert coffee(finns="0") == (1000, 10)
+    client.post("/skafferi/alltid", data={"vara": "kaffe", "minst": "1500", "enhet": "g"})
+    assert coffee() == (1500, 15)
+
+
+def test_an_answer_covers_both_the_week_and_the_minimum(client, app, lager, fake_ai, pantry, monkeypatch):
+    """Veckan behöver 200 g och 1 kg ska vara kvar. Med 700 g hemma fattas 500 g."""
+    monkeypatch.setitem(PRODUCTS, "spaghetti", [product("9", "Spaghetti", 20, 100)])
+    prepare(client)
+    client.post("/skafferi/alltid", data={"vara": "spaghetti", "minst": "1000", "enhet": "g"})
+    week(client, app, fake_ai, ingredient("spaghetti", 200))
+    for amount, missing in (("", 1200), ("700", 500), ("100", 1100), ("0", 1200)):
+        if amount:
+            client.post(f"/inkop/{item(lager, 'spaghetti')['id']}/hemma", data={"mangd": amount})
+        row = item(lager, "spaghetti")
+        assert (row["missing"], row["products"][0]["count"]) == (missing, missing / 100) and len(lager.shopping()) == 2
+    client.post(f"/inkop/{row['id']}/klar", data={"klar": "1"})
+    assert left(pantry, "pasta") == {"pasta": (1200, 1000)}
+
+
+def test_a_higher_minimum_changes_what_is_already_on_the_list(client, app, lager, fake_ai, pasta):
+    prepare(client)
+    week(client, app, fake_ai, ingredient("spaghetti", 200))
+    client.post("/skafferi/alltid", data={"vara": "spaghetti", "minst": "2000", "enhet": "g"})
+    row = item(lager, "spaghetti")
+    assert (row["missing"], row["products"][0]["count"]) == (2200, 5) and len(lager.shopping()) == 2
+
+
+def test_when_it_runs_out_both_the_week_and_the_minimum_are_bought(client, app, lager, fake_ai, pasta):
+    """Veckan behöver 300 g och 500 g ska vara kvar. Det räcker med 1 kg hemma, tills någon säger att det är slut."""
+    prepare(client)
+    put(client, "spaghetti", "1000", place="skafferi")
+    client.post("/skafferi/alltid", data={"vara": "spaghetti", "minst": "500", "enhet": "g"})
+    week(client, app, fake_ai, ingredient("spaghetti", 300))
+    assert item(lager, "spaghetti")["home"]
+    client.post("/skafferi/slut", data={"nyckel": "pasta"})
+    row = item(lager, "spaghetti")
+    assert not row["home"] and (row["missing"], row["always"], row["products"][0]["count"]) == (800, 500, 2)
+
+
+def test_fresh_food_can_always_be_at_home(client, app, lager, fake_ai, pantry, monkeypatch):
+    """Mjölken som veckan använder dras av. Annars tror appen att den finns kvar och köper för lite veckan efter."""
+    monkeypatch.setitem(PRODUCTS, "mellanmjölk", [product("70", "Mellanmjölk", 18, 1000, "ml")])
+    prepare(client)
+    client.post("/skafferi/alltid", data={"vara": "mjölk", "minst": "1000", "enhet": "ml"})
+    for bought, after in ((3, 1500), (1, 1000)):  # 1,5 l till veckan och 1 l kvar. Veckan efter finns 1,5 l.
+        week(client, app, fake_ai, ingredient("mjölk", 1500, "ml"))
+        milk = item(lager, "mjölk")
+        assert milk["products"][0]["count"] == bought
+        client.post(f"/inkop/{milk['id']}/klar", data={"klar": "1"})
+        client.post(f"/maltid/{START}/middag/lagat")
+        assert left(pantry, "mjölk") == {"mjölk": (after, after)}
+
+
+# Olika enheter
+
+def test_grams_and_millilitres_of_the_same_food_are_one_row(client, app, lager, fake_ai, pantry, monkeypatch):
+    monkeypatch.setitem(PRODUCTS, "honung", [product("60", "Honung", 40, 500)])
+    prepare(client)
+    week(client, app, fake_ai, ingredient("honung", 20), ingredient("honung", 15, "ml"))
+    row, = (i for i in lager.shopping() if i["name"] == "honung")
+    assert (row["need"], row["products"][0]["count"]) == (35, 1)
+    client.post(f"/inkop/{row['id']}/klar", data={"klar": "1"})
+    assert left(pantry, "honung") == {"honung": (500, 465)}
+    week(client, app, fake_ai, ingredient("honung", 400, "ml"))
+    assert item(lager, "honung")["home"] and left(pantry, "honung") == {"honung": (465, 65)}
+    client.post(f"/maltid/{START}/middag/lagat")
+    assert left(pantry, "honung") == {"honung": (65, 65)}
+
+
+def test_broth_in_millilitres_does_not_use_up_the_cubes(client, app, lager, fake_ai, pantry, monkeypatch):
+    """Tärningar i st och färdig buljong i ml är samma slags vara, men 500 ml är inte 500 tärningar."""
+    monkeypatch.setitem(PRODUCTS, "buljongtärning", [product("61", "Buljongtärning", 20, 12, "st")])
+    monkeypatch.setitem(PRODUCTS, "hönsbuljong", [product("62", "Hönsbuljong", 30, 500, "ml")])
+    prepare(client)
+    week(client, app, fake_ai, ingredient("buljongtärning", 1, "st"), ingredient("hönsbuljong", 500, "ml"))
+    client.post(f"/inkop/{item(lager, 'buljongtärning')['id']}/klar", data={"klar": "1"})
+    week(client, app, fake_ai, ingredient("lax"))
+    assert left(pantry, "buljong") == {"buljong": (11, 11)}
 
 
 # Sparade listor

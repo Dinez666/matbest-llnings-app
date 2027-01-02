@@ -1,13 +1,14 @@
 import sqlite3
 from datetime import datetime, timedelta, timezone
 
+import httpx
 import pytest
 
 from app import starta
 from app.forhand import COMMON as LISTS
 from app.forhand import Forhand
 from app.lager import Lager
-from app.primat import REGLER, PrimatError
+from app.primat import REGLER, Primat, PrimatError
 from app.prisdata import SWEDEN, Prisdata, Varusok
 from app.priskalla import PrisFel
 from tests.conftest import product, wait
@@ -122,6 +123,18 @@ def test_old_prices_are_refreshed_before_shopping(lager):
     age_prices(lager, 61, "ris")
     Varusok(lager, primat, "x")("ris")
     assert primat.terms[2:] == ["ris"]
+
+
+@pytest.mark.parametrize("code, header, seconds", [
+    ("rate_limited", "7", 7), ("rate_limited", "0", 1), ("rate_limited", "3600", 60), ("rate_limited", None, 60),
+    ("rate_limited", "strax", 60), ("daily_row_budget_exceeded", "3600", 0)])
+def test_only_the_limit_per_minute_is_worth_waiting_for(code, header, seconds):
+    def server(request):
+        return httpx.Response(429, json={"error": {"code": code}}, headers={"Retry-After": header} if header else {})
+
+    with pytest.raises(PrimatError) as error:
+        Primat("nyckel", transport=httpx.MockTransport(server)).search("mjölk", "willys:1001")
+    assert error.value.wait == seconds
 
 
 def test_discontinued_items_disappear(lager):

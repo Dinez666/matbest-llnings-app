@@ -3,11 +3,13 @@
 import sqlite3
 from contextlib import closing
 from datetime import datetime, timedelta
+from types import SimpleNamespace
 
 import httpx
 import pytest
 from fastapi.testclient import TestClient
 
+from app import prisdata
 from app.ai import Ai
 from app.kalender import SWEDEN
 from app.lager import Lager
@@ -15,7 +17,7 @@ from app.main import create_app
 from app.mealie import Mealie
 from app.primat import Primat
 from app.skafferi import Skafferi
-from tests.conftest import PRODUCTS, dish, ingredient, product, wait
+from tests.conftest import PRODUCTS, START, dish, ingredient, product, wait
 from tests.test_kopplingar import FakeMealie
 from tests.test_mat import plan, prepare
 
@@ -76,6 +78,114 @@ def test_only_the_rest_is_bought_when_the_new_dish_needs_more(client, app, fake_
     change(lager, "2-middag", ingredient("nötfärs", 2000))
     approve(client, app)
     assert find(lager, "nötfärs")["missing"] == 1000
+
+
+def rests(lager):
+    return {rest["namn"]: rest["mangd"] for rest in Skafferi(lager).rests().values()}
+
+
+def answer(client, lager, save=True):
+    """Svarar på frågan om det som blir över: lägger det i kylen eller säger att inget är kvar."""
+    (key, rest), = Skafferi(lager).rests().items()
+    if save:
+        client.post("/skafferi/ny", data={"vara": rest["namn"], "mangd": rest["mangd"], "plats": "kyl", "rest": key})
+    else:
+        client.post("/skafferi/rest", data={"rest": key})
+    assert not rests(lager)
+
+
+def test_fresh_food_for_a_swapped_dish_is_asked_about(client, app, fake_ai, lager):
+    """Färsen är redan köpt när rätten byts ut. Den ligger inte i skafferiet, så annars glöms den bort."""
+    prepare(client)
+    week(client, app, fake_ai, dish("1-middag", "Färs", ingredient("nötfärs", 450)),
+         dish("2-middag", "Lök", ingredient("gul lök", 900), ingredient("salt", 5, pantry=True)))
+    client.post("/inkop/lagg-till", data={"vara": "Blöjor"})
+    for name in ("nötfärs", "Blöjor"):
+        tick(client, lager, name)
+    assert not rests(lager)  # 50 g över är för lite att fråga om.
+    change(lager, "1-middag", ingredient("potatis"))
+    change(lager, "2-middag", ingredient("potatis"))  # Löken är inte köpt, så den behöver ingen fråga.
+    for _twice in range(2):
+        approve(client, app)
+        assert rests(lager) == {"nötfärs": 500} and "Blir det här över?" in client.get("/skafferi").text
+        assert "Blir det här över?</strong> nötfärs" in client.get("/inkop").text
+    answer(client, lager)
+    approve(client, app)
+    saved, = Skafferi(lager).all()
+    assert not rests(lager) and (saved["nyckel"], saved["mangd"]) == ("nötfärs|kyl", 500)
+    # Förpackningen är hel, men den kan ha legat i kylen några dagar.
+    assert (saved["oppnad"], saved["bast_fore"]) == (None, day(1))
+
+
+def test_food_that_is_bought_is_enough_when_the_dish_comes_back(client, app, fake_ai, lager):
+    prepare(client)
+    week(client, app, fake_ai, dish("1-middag", "Ett", ingredient("nötfärs")), dish("2-middag", "Två", ingredient("gul lök")))
+    tick(client, lager, "nötfärs")
+    change(lager, "1-middag", ingredient("potatis"))
+    approve(client, app)
+    change(lager, "1-middag", ingredient("nötfärs", 1000))
+    approve(client, app)
+    meat = find(lager, "nötfärs")
+    assert not rests(lager) and (meat["have"], meat["missing"], meat["products"][0]["count"]) == (500, 500, 1)
+    change(lager, "1-middag", ingredient("nötfärs"))
+    approve(client, app)
+    assert find(lager, "nötfärs")["done"]
+    change(lager, "1-middag", ingredient("potatis"))
+    approve(client, app)
+    answer(client, lager, save=False)
+    change(lager, "1-middag", ingredient("nötfärs"))
+    approve(client, app)
+    assert not find(lager, "nötfärs")["done"]  # Inget var kvar, så den måste köpas igen.
+
+
+def test_the_question_follows_what_the_dishes_need(client, app, fake_ai, lager):
+    prepare(client)
+    week(client, app, fake_ai, dish("1-middag", "Ett", ingredient("nötfärs")), dish("2-middag", "Två", ingredient("nötfärs")))
+    tick(client, lager, "nötfärs")
+    for part, over in ((ingredient("potatis"), {"nötfärs": 500}), (ingredient("nötfärs"), {}),
+                       (ingredient("potatis"), {"nötfärs": 500})):
+        change(lager, "1-middag", part)
+        approve(client, app)
+        assert find(lager, "nötfärs")["done"] and rests(lager) == over
+    # Det som läggs i kylen är inte det som den andra rätten ska använda.
+    answer(client, lager)
+    approve(client, app)
+    row, = Skafferi(lager).all()
+    assert find(lager, "nötfärs")["done"] and not rests(lager) and (row["mangd"], row["kvar"]) == (500, 500)
+    # Behövs det ändå räcker det som är köpt ihop med det i kylen.
+    change(lager, "1-middag", ingredient("nötfärs"))
+    for _twice in range(2):
+        approve(client, app)
+        row, = Skafferi(lager).all()
+        assert find(lager, "nötfärs")["home"] and (row["mangd"], row["kvar"]) == (500, 0)
+
+
+def test_food_that_is_already_cooked_is_not_asked_about(client, app, fake_ai, lager):
+    prepare(client)
+    week(client, app, fake_ai, dish("1-middag", "Ett", ingredient("nötfärs")), dish("2-middag", "Två", ingredient("nötfärs")))
+    tick(client, lager, "nötfärs")
+    client.post(f"/maltid/{START}/middag/lagat")
+    approve(client, app)
+    assert not rests(lager)
+    tick(client, lager, "nötfärs", 0)
+    tick(client, lager, "nötfärs")
+    assert not rests(lager)
+    change(lager, "2-middag", ingredient("potatis"))
+    approve(client, app)
+    assert rests(lager) == {"nötfärs": 500}
+
+
+def test_an_answer_from_an_older_version_is_not_asked_for_again(client, app, fake_ai, lager):
+    prepare(client, days="1")
+    week(client, app, fake_ai, dish("1-middag", "Ett", ingredient("nötfärs", 300)))
+    tick(client, lager, "nötfärs")
+    assert rests(lager) == {"nötfärs": 200}
+    answer(client, lager)
+    with lager.db() as db:
+        db.execute("UPDATE inkop SET vara = json_remove(vara, '$.got', '$.apart')")
+    for _twice in range(2):
+        approve(client, app)
+        assert find(lager, "nötfärs")["done"] and not rests(lager) and stock(lager) == {"nötfärs|kyl": 200}
 
 
 def test_a_new_week_starts_without_ticks(client, app, fake_ai, lager):
@@ -145,6 +255,60 @@ def test_the_list_keeps_its_store_when_the_family_changes_store(client, app, fak
     assert lager.value("varuval") == {"willys:1001": {"nötfärs": "2"}}
 
 
+def test_missing_prices_can_be_fetched_again(client, member, app, fake, fake_ai, lager):
+    """Veckan är redan godkänd när kvoten tar slut, så utan knappen gick det inte att göra om listan."""
+    prepare(client)
+    fake_ai.answers = [[dish("1-middag", "Ett", ingredient("nötfärs"), ingredient("potatis")),
+                        dish("2-middag", "Två", ingredient("gul lök"))]]
+    assert plan(client, app) == ""
+    fake.error = "daily_row_budget_exceeded"
+    client.post("/veckoplan/godkann")
+    assert "gratiskvot" in wait(app)
+    page = client.get("/inkop").text
+    again = 'action="/veckoplan/godkann"'
+    assert "3 varor är inte uppslagna i butiken än." in page and again in page
+    assert again not in member.get("/inkop").text  # Bara den som planerar får godkänna.
+    fake.error = None
+    tick(client, lager, "gul lök")
+    approve(client, app)
+    page = client.get("/inkop").text
+    assert find(lager, "nötfärs")["products"] and find(lager, "gul lök")["done"]
+    # Potatisen finns inte i butiken, och det blir inte bättre av att försöka igen.
+    assert find(lager, "potatis")["searched"] and again not in page
+
+
+def test_a_long_list_waits_for_the_shop(client, app, fake, fake_ai, lager, monkeypatch):
+    """Primat tillåter 60 anrop i minuten, och två veckor kan ha fler nya varor än så."""
+    prepare(client, days="1")
+    fake_ai.answers = [[dish("1-middag", "Ett", ingredient("nötfärs"), ingredient("gul lök"))]]
+    assert plan(client, app) == ""
+    fake.error, waits = "rate_limited", []
+
+    def sleep(seconds):
+        waits.append(seconds)
+        fake.error = "rate_limited" if len(waits) < 3 else None
+
+    monkeypatch.setattr(prisdata, "time", SimpleNamespace(sleep=sleep))
+    approve(client, app)
+    assert waits == [60] * 3 and all(i["products"] for i in lager.shopping())
+    # Den som står och väntar på sidan får ett besked direkt.
+    fake.error = "rate_limited"
+    client.post(f"/inkop/{find(lager, 'nötfärs')['id']}/byt", data={"produkt": "2"})
+    assert len(waits) == 3
+
+
+def test_the_list_can_be_made_again_for_another_store(client, app, fake_ai, lager):
+    prepare(client, days="1")
+    week(client, app, fake_ai, dish("1-middag", "Ett", ingredient("nötfärs")))
+    client.post("/butik", data={"butik": "coop:2001"})
+    page = client.get("/inkop").text
+    assert "Listan gäller Willys Sävja Eken, men ni har bytt till Coop Uppsala Centrum." in page and "Gör om listan" in page
+    approve(client, app)
+    assert lager.value("inkopsinfo")["nyckel"] == "coop:2001" and "Gör om listan" not in client.get("/inkop").text
+    client.post("/butik", data={"butik": "dk:netto"})  # Rätterna har svenska ord, så de går inte att slå upp i Danmark.
+    assert "Gör om listan" not in client.get("/inkop").text
+
+
 def test_the_page_follows_the_work_without_reloading(client, member, app):
     prepare(client)
     assert "http-equiv" not in client.get("/inkop").text
@@ -203,6 +367,17 @@ def test_eaten_meals_stay_when_the_rest_of_the_week_is_removed(client, app, fake
     approve(client, app)
     remove_all(client, app, lager)
     assert [e["ratt"]["titel"] for e in lager.value("kalender")] == ["Rätt 1"]
+
+
+def test_what_is_cooked_early_stays_and_what_is_bought_is_asked_about(client, app, fake_ai, lager):
+    """Middagen är lagad före middagstid när resten av veckan tas bort."""
+    prepare(client)
+    week(client, app, fake_ai, dish("1-middag", "Ett", ingredient("nötfärs")), dish("2-middag", "Två", ingredient("nötfärs")))
+    tick(client, lager, "nötfärs")
+    client.post(f"/maltid/{START}/middag/lagat")
+    remove_all(client, app, lager)
+    assert [e["ratt"]["titel"] for e in lager.value("kalender")] == ["Ett"] and "Ett" in client.get("/").text
+    assert not lager.shopping() and rests(lager) == {"nötfärs": 500}
 
 
 def test_removing_a_suggestion_leaves_the_approved_week(client, app, fake_ai, lager):

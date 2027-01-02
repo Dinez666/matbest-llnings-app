@@ -92,9 +92,9 @@ class Kalender:
         entries = [e for e in self.entries() if e["datum"] >= oldest and e["datum"] not in dates]
         self.lager.set("kalender", in_order([*entries, *plan_entries(plan, links)]))
 
-    def withdraw(self, plan):
-        """Tar bort en vecka som familjen har ångrat, utom det som redan är ätet. Returnerar datumen som ändrades."""
-        entries, eaten = self.entries(), self.eaten(None)
+    def withdraw(self, plan, cooked=()):
+        """Tar bort en vecka som familjen har ångrat, utom det som redan är lagat eller ätet. Returnerar datumen som ändrades."""
+        entries, eaten = self.entries(), [*self.eaten(None), *cooked]
         days = plan_dates(plan)
         # Måltider från en äldre version saknar plan. De hör till veckan om datumet stämmer.
         gone = [e for e in entries if e["datum"] in days and e.get("plan", plan["id"]) == plan["id"] and e not in eaten]

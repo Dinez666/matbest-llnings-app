@@ -14,6 +14,8 @@
   <form method="post" action="/inkop/alla-klara">{% for id in undo %}<input type="hidden" name="vara" value="{{ id }}">{% endfor %}<button class="lank" name="klar" value="0">{{ _("Ångra") }}</button></form>{% endif %}</div>{% endif %}
 {% if error %}<p class="fel" role="alert">{{ error }}</p>{% endif %}
 {% if changed and buy and not job.running %}<p class="fel">{{ _("Veckan har ändrats sedan listan skapades. Godkänn veckan igen för att uppdatera listan.") }}</p>{% endif %}
+{% if (moved or waiting) and can_plan and not job.running %}<div class="fel"><p>{% if moved %}{{ _("Listan gäller {old}, men ni har bytt till {new}.", old=info.butik, new=moved) }}{% elif waiting == 1 %}{{ _("1 vara är inte uppslagen i butiken än.") }}{% else %}{{ _("{count} varor är inte uppslagna i butiken än.", count=waiting) }}{% endif %}</p>
+  <form method="post" action="/veckoplan/godkann" class="skicka"><button type="submit" class="svag">{{ ikon("refresh") }}{{ _("Gör om listan") if moved else _("Försök igen") }}</button></form></div>{% endif %}
 {% set land = land_of(info.nyckel) %}
 {% if total %}<p><strong>{{ _("Ungefär {price}", price=total | kronor) }}</strong>{% if info.butik %} {{ _("på {store}", store=info.butik) }}{% endif %}<br><span class="hjalp">{% if land == "dk" %}{{ _("Hela förpackningar, med kampanjpris där det finns. Ordinarie priser kan vara några dagar gamla, och äldre under Byt vara.") }}{% else %}{{ _("Hela förpackningar, med kampanjpris och medlemspris där det finns. Ordinarie priser kan vara upp till två veckor gamla, och äldre under Byt vara.") }}{% endif %}</span></p>{% endif %}
 {% if stopped %}<p class="fel" role="alert">{{ _("Det här på listan stämmer inte med allergierna: {names}. Byt rätterna under {week} och godkänn igen.", names=stopped | map(attribute="name") | join(", "), week=('<a href="/">%s</a>' | safe) % _("Vecka")) }}</p>{% endif %}
@@ -74,6 +76,7 @@
     <form method="post" action="/inkop/{{ i.id }}/hemma"><button class="svag" name="finns" value="0" aria-label="{{ _("{name} är slut", name=i.name) }}">{{ _("Slut") }}</button></form></li>{% endfor %}</ul>
 </section>
 {% endif %}
+{% if rests %}<p class="notis"><strong>{{ _("Blir det här över?") }}</strong> {{ rests | unique | join(", ") }}</p>{% endif %}
 <p><a href="/skafferi">{{ _("Allt i skafferiet") }}</a></p>
 {% if total %}<p class="hjalp">{% include "_priskalla.html" %}{% if allergies %} {{ _("Allergenvarningar från {source}.", source=('<a href="https://world.openfoodfacts.org">Open Food Facts</a>' | safe)) }}{% endif %}</p>{% endif %}
 <script src="/static/inkop.js?v={{ STATIC }}" data-version="{{ version }}" defer></script>

@@ -145,6 +145,8 @@ GROUPS = {
     r"stenfrukt\w*|stenfrugt\w*": "persik|fersken|nektarin|aprikos|abrikos|plommon|blomme|körsbär|kirsebær|mango",
     r"kokosnö\w*|kokosnø\w*": "kokos",
     r"räk(?:a|or)|reje?r?": "räk|rej|scampi",
+    # Nötterna står ofta utan ordet nöt i recepten.
+    r"cashew\w*": "cashew", r"pista\w*": "pista[gscj]", r"pekan\w*": "pekan", r"macadamia\w*": "macadamia", r"pinje\w*": "pinje",
     r"gris(?:kött|ekød)?|fläsk(?:kött)?|svin(?:kött|ekød)?|flæsk": "gris|svin|fläsk|flæsk|bacon|skink|kassler|blandfärs|medister|"
     "spareribs|revben|hamburgerryg|(?<!lamm)(?<!lamme)(?<!kalv)(?<!kalve)(?:karré|kotlett|kotelet)",
     r"tomat\w*": "tomat|passata|ketchup",
@@ -175,6 +177,15 @@ def _own(words):
         return re.compile(r"(?!)")  # Bara skiljetecken. Det finns aldrig i en text.
     groups = [f"{PART}(?:{others})" for pattern, others in GROUPS.items() if re.fullmatch(pattern, words)]
     return re.compile("|".join([r"\w*\W+".join(f"(?:{part})" for part in parts), *groups]))
+
+
+ALL_KNOWN = "\n".join(KNOWN | RAW)
+
+
+def is_familiar(words):
+    """Om appen känner till det familjen har skrivit. Annars kan det vara felstavat, och då hittas det inte i recepten."""
+    parts = [word for word in re.findall(r"\w+", words.lower()) if word not in NEUTRAL]
+    return bool(parts) and all(_own(word).search(ALL_KNOWN) or UNSURE.search(word) for word in parts)
 
 
 def contains(text, allergens, other=()):

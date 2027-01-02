@@ -72,6 +72,7 @@ def test_old_boxes_are_shown_and_notified_once(client, home, app, lager):
     assert code in page and "action: notify.mobile_app_bo" in page
     client.post("/kopplingar/notiser/prova")
     assert home.sent.pop()[1]["text"] == "Notiserna fungerar."
+    assert code in t.keys.secrets()  # Stryks om någon råkar klistra in den bland önskemålen till AI:n.
     t.boxes.remind(t.notices, NOON.replace(hour=3))
     assert not home.sent
     home.status = 500
@@ -96,9 +97,21 @@ def test_old_boxes_are_shown_and_notified_once(client, home, app, lager):
     ("gräddfil", 10), ("mjölk", 7), ("ost", 30), ("ägg", 28), ("äggplanta", 7), ("gul lök", 21), ("gräslök", 5), ("okänt", 3),
     ("strömming", 1), ("ostron", 1), ("ostronskivling", 7), ("getost", 30), ("hamburgare", 2), ("hamburgerbröd", 5), ("lever", 2),
     ("leverpastej", 7), ("salsiccia", 2), ("ankbröst", 2), ("oxfilé", 3), ("sojasås", 60), ("soja", 60), ("sojamjölk", 7),
-    ("inlagd sill", 30)])
+    ("inlagd sill", 30), ("senapssill", 30), ("jordgubbssylt", 60), ("mango chutney", 60), ("tomatketchup", 60), ("pesto", 30)])
 def test_how_long_food_keeps(name, days):
     assert hallbarhet.last_day(name, "kyl", TODAY) == str(TODAY + timedelta(days=days))
+
+
+@pytest.mark.parametrize("name, days", [
+    ("honungsmarinerad kycklingfilé", 2), ("kycklingfilé honung & senap", 2), ("pestokyckling", 2),
+    ("senapsmarinerad fläskfilé", 3), ("lax med senapssås", 1), ("lax i sojasås", 1), ("räksallad med majonnäs", 1),
+    ("köttfärs med ketchup", 2),
+    ("honungsrostad skinka", 7), ("yoghurt med honung", 10), ("honungsmelon", 7), ("sirapslimpa", 5), ("pasta med pesto", 3),
+    ("pastasallad med dressing", 5), ("gryta med senap", 3), ("kalvsylta", 7), ("äggröra", 3), ("ostmacka", 3)])
+def test_honey_and_mustard_do_not_make_food_keep_longer(name, days):
+    """Rå kyckling fick 60 dagar i kylen bara för att den var marinerad i honung."""
+    assert hallbarhet.last_day(name, "kyl", TODAY) == str(TODAY + timedelta(days=days))
+    assert hallbarhet.last_day(name, "tinad", TODAY) <= str(TODAY + timedelta(days=7))
 
 
 def test_raw_fish_and_shellfish_never_keep_longer_than_a_day():

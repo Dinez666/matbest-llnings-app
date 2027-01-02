@@ -18,10 +18,13 @@ aldrig ett klartecken. **Inget av detta ersätter etiketten. Läs den alltid.**
 - Står det att allergener inte är kontrollerade saknas varan i Open Food Facts,
   eller så har ingen skrivit in innehållet där.
 - **Laktos** stoppar mjölkvaror som inte är laktosfria. **Mjölk** stoppar alla.
-- Skriver ni till exempel gluten eller skaldjur i fritext bockas rätt val i.
+- Skriver ni till exempel gluten, komjölksallergi eller "mjölk och ägg" i fritext
+  bockas rätt val i.
 - Andra ord ni skriver själva hittas även böjda, så mandel stoppar också mandlar.
   Svamp, citrus, baljväxter, stenfrukt, griskött och kokosnöt stoppar dessutom de
   vanligaste varorna av det slaget. I övrigt letar appen bara efter ordet ni skrev.
+- Känner appen inte igen ett ord säger den till när ni sparar. Det kan vara felstavat,
+  och då hittas det inte heller i recepten.
 - **Sulfit** stoppar till exempel vin och torkad frukt. Skaldjur och kokosflingor
   kan vara konserverade med det, så dem frågar appen om.
 
@@ -29,6 +32,11 @@ aldrig ett klartecken. **Inget av detta ersätter etiketten. Läs den alltid.**
 
 - Godkänner ni samma vecka igen ligger det som redan är köpt kvar som avbockat.
   Behövs det mer av varan hamnar bara resten på listan.
+- Byter ni bort en rätt som ni redan har handlat till frågar appen i Skafferiet om
+  det färska blir över. Tills ni har svarat räcker det till andra rätter i veckan.
+- Kunde en del varor inte slås upp, till exempel för att dagens kvot var slut, finns
+  knappen Försök igen på inköpslistan. Byter ni butik heter den Gör om listan.
+- Står samma vara i gram i en rätt och i milliliter i en annan läggs de ihop.
 - Tar ni bort alla rätter försvinner veckan också från inköpslistan, kalendern
   och Mealie. Måltider som redan har varit ligger kvar i kalendern.
 - Ni väljer dagarna i en kalender, upp till 14 åt gången och även med uppehåll
@@ -50,27 +58,31 @@ aldrig ett klartecken. **Inget av detta ersätter etiketten. Läs den alltid.**
 - **Lagat** i laga-läget drar av det rätten använde direkt. Rätter som ingen har
   markerat dras av när nästa vecka godkänns. Lagat går att ångra.
 - **Ät upp först** visar det som går ut inom en vecka. AI:n får det i första hand när
-  ni planerar. Varor vars datum har gått ut räknas inte med.
+  ni planerar. Varor vars datum har gått ut räknas inte med, men står kvar tills ni
+  trycker på Slängt eller lägger in en ny av samma vara i kylen.
 - **Ungefärliga datum.** Lämnar ni datumet tomt för något i kylen eller frysen räknar
   appen ut ett. Trycker ni på Öppnad, Frys in eller Tina räknas det om. Dagarna är
   försiktiga tumregler efter vad varan heter, bland annat från
   [foodsafety.gov](https://www.foodsafety.gov/food-safety-charts/cold-food-storage-charts).
   Rå fisk och skaldjur får en dag i kylen, malet kött två och det som appen inte
-  känner igen tre. Resten av en förpackning räknas som öppnad. Datumet på
-  förpackningen går före, och inget av det säger om maten är säker.
+  känner igen tre. Marinerat räknas som det som är marinerat, så kyckling i honung får
+  två dagar. Resten av en förpackning räknas som öppnad. Datumet på förpackningen går
+  före, och inget av det säger om maten är säker.
 - **Slängt** tar bort varan och visar den under Matkostnad. Priset räknas från det
   senaste köpet, om ni har bockat av varan på inköpslistan.
 - **Vad kan vi laga nu?** Under Recept står det hur många varor som saknas till varje
   favorit, räknat på det som blir över när veckan är lagad. Dagens måltid visar vad som
   saknas enligt inköpslistan.
-- **Alltid hemma** är en lägsta mängd. Har ni mindre än så hamnar varan på
-  inköpslistan, även om inget recept behöver den.
-- Är förpackningen större än receptet kräver frågar appen om ni vill spara resten.
+- **Alltid hemma** är en lägsta mängd som ska finnas kvar när veckan är lagad. Har ni
+  mindre än så hamnar varan på inköpslistan, även om inget recept behöver den. Det
+  går bra även för färskt, som mjölk och ägg.
+- Har ni köpt mer än rätterna behöver frågar appen om ni vill spara resten.
 - **Streckkoder** läses i mobilen, och bilden skickas inte vidare. Foto fungerar
   alltid, men direkt med kameran kräver webbläsaren
   [https](drift.md). Appen söker först i det ni har skrivit in tidigare och bland
   butikens varor, och sedan i Open Food Facts. Dit skickas bara siffrorna.
-- Ni kan fylla i mängden själva. Räcker den inte köps bara det som saknas.
+- Ni kan fylla i mängden själva. Räcker den inte köps bara det som saknas. Mängden på
+  inköpslistan gäller allt ni har hemma, och det som skiljer ändras i kylen först.
 - Tryck på Slut om något har tagit slut.
 
 ## Matlådor
@@ -106,6 +118,8 @@ aldrig ett klartecken. **Inget av detta ersätter etiketten. Läs den alltid.**
 - Gratisnivån ger 2 000 rader per dygn. En stor butik kan ha omkring 800
   erbjudanden, så appen sparar dem och hämtar på nytt först när en fjärdedel har
   gått ut, eller efter en vecka.
+- Primat tillåter 60 anrop i minuten. Har veckan fler nya varor än så väntar appen, så
+  den första inköpslistan kan ta några minuter.
 - En ny vara på prislistan använder upp till 10 rader. Sedan sparas namn och
   förpackning i två månader, och bara priset hämtas, för en rad per vara. Ett pris
   som är äldre än två veckor förnyas innan det används.
@@ -115,8 +129,7 @@ aldrig ett klartecken. **Inget av detta ersätter etiketten. Läs den alltid.**
   när prislistan är fullt uppdaterad.
 
 **Danmark.** Priserna kommer från [Prej](https://prej.dk). Nyckeln är gratis för
-privat bruk och ger 25 anrop per dygn, som börjar om vid midnatt UTC, alltså kl. 01
-på vintern och 02 på sommaren.
+privat bruk och ger 200 anrop i veckan, som börjar om natten till måndag.
 
 - Ett anrop kan söka 20 varor eller förnya priset på 500. Därför söker appen många
   varor på en gång.

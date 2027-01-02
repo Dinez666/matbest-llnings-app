@@ -35,7 +35,7 @@ Regler:
 - Mängderna gäller alla portioner tillsammans.
 
 Fält för varje ingrediens:
-- vara: varans allmänna namn i en {shop} matbutik, utan märke och mängd, till exempel {examples}. Skriv samma vara likadant i alla rätter.
+- vara: varans allmänna namn i en {shop} matbutik, utan märke och mängd, till exempel {examples}. Skriv samma vara likadant, och i samma enhet, i alla rätter.
 - mangd och enhet: hur mycket som går åt, i den enhet varan säljs i. Fasta varor, även grönsaker, i g. Vätskor i ml. Ägg och liknande i st. Aldrig 0, inte heller efter smak.
 - mangdtext: mängden som den står i receptet, till exempel "3 dl" eller "2 gula lökar".
 - allergener: de allergener i listan som varan innehåller eller brukar innehålla. Tom lista om inga.

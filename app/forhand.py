@@ -83,7 +83,7 @@ class Forhand:
                 search.save()
                 time.sleep(self.pause)
             if (missing or old or size) and not done and not error:
-                error = _("För lite är kvar av dagens gratiskvot hos {name}. Försök igen i morgon.", name=rules.name)
+                error = _("För lite är kvar av gratiskvoten hos {name}. Appen försöker igen i morgon kväll.", name=rules.name)
         except PrisFel as problem:
             error = str(problem)
         self.lager.set(KEY, {"datum": datetime.now(SWEDEN).date().isoformat(), "utrymme": room})
@@ -109,7 +109,7 @@ class Forhand:
                   "waiting": not any(entry["datum"] >= today.isoformat() for entry in meals)}
         if need:
             # Räknar med samma utrymme per kväll som sist, men aldrig mindre än rules.least.
-            most = rules.daily - rules.reserve
+            most = rules.quota - rules.reserve
             room = min(max(last.get("utrymme", most), rules.least), most)
             first = 1 if last.get("datum") == today.isoformat() else 0
             result["days"] = first + math.ceil(need / room) - 1

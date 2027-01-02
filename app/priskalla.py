@@ -8,13 +8,15 @@ from datetime import timedelta
 class PrisFel(Exception):
     """Fel med en text som kan visas för användaren."""
 
+    wait = 0  # Sekunder att vänta innan samma anrop går att göra igen, om tjänsten bara vill att det går långsammare.
+
 
 @dataclass(frozen=True)
 class Regler:
     """Hur kvoten räknas och hur länge det som är hämtat duger. Primat räknar rader och Prej räknar anrop."""
 
     name: str
-    daily: int  # Gratis per dygn. Nollställs vid midnatt UTC.
+    quota: int  # Gratis per dygn hos Primat och per vecka hos Prej. Börjar om vid midnatt UTC.
     reserve: int  # Lämnas kvar till familjen när priser hämtas i förväg.
     least: int  # Minsta utrymme per kväll när dagarna till en komplett prislista räknas ut.
     together: int  # Så många sökord hämtas åt gången.

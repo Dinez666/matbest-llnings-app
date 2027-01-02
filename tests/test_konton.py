@@ -84,7 +84,8 @@ def test_family_admins_only_see_links_they_can_open(client, family_admin):
     for path, text in pages.items():
         assert not re.search(r'(href|action)="/(ai|nycklar|kopplingar|uppstart)\b', text), path
     assert "Familjeadministratör" in pages["/mer"] and 'href="/installningar"' in pages["/mer"]
-    assert family_admin.post("/installningar", data=FORM, follow_redirects=False).headers["location"] == "/"
+    saved = family_admin.post("/installningar", data={**FORM, "other_allergies": "kiwi"}, follow_redirects=False)
+    assert saved.headers["location"] == "/"
 
 
 def test_family_admin_is_told_who_fills_in_missing_keys(family_admin, lager):

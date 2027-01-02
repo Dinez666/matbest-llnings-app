@@ -5,7 +5,7 @@ from datetime import timedelta
 
 import pytest
 
-from app import allergier, inkop, planering
+from app import allergier, inkop, installningar, planering
 from app.ai import Ai, OgiltigtSvar
 from tests.conftest import START, dish, ingredient, product, wait
 from tests.test_app import FORM, choose
@@ -76,7 +76,8 @@ def test_no_form_of_a_raw_allergen_is_let_through():
     ("tryffel", "tryfflar"), ("hummer", "humrar"), ("gås", "gäss"), ("äpple", "äppelmos"), ("lök", "vitlökspulver"),
     ("ris", "jasminris"), ("ris", "råris"), ("röd paprika", "röda paprikor"),
     ("öl", "lättöl"), ("Kiwi", "kiwin"), ("svamp", "champinjoner"), ("citrusfrukter", "limejuice"), ("baljväxter", "kikärtor"),
-    ("kokosnöt", "kokosmjölk"), ("räkor", "scampi"), ("griskött", "fläskfilé"), ("tomat", "passata"), ("majs", "maizena")])
+    ("kokosnöt", "kokosmjölk"), ("räkor", "scampi"), ("griskött", "fläskfilé"), ("tomat", "passata"), ("majs", "maizena"),
+    ("cashewnötter", "cashew"), ("pistagenötter", "pistascher")])
 def test_own_words_are_found_in_every_form(own, name):
     """Annars går varan igenom som känd, utan att någon får frågan."""
     assert allergier.judge(name, [], [own]) == ("stopp", [own])
@@ -121,11 +122,43 @@ def test_gluten_free_pasta_does_not_hide_wheat_flour_in_the_steps():
 @pytest.mark.parametrize("words, allergens, other", [
     ("gluten", ["gluten"], []), ("Celiaki, kiwi", ["gluten"], ["kiwi"]), ("laktosintolerant", ["laktos"], []),
     ("Skaldjur", ["kraftdjur", "blotdjur"], []), ("jordnötter, nötter", ["jordnotter", "notter"], []),
-    ("mjölkprotein", ["mjolk"], []), ("mjölkchoklad", [], ["mjölkchoklad"])])
+    ("mjölkprotein", ["mjolk"], []), ("mjölkchoklad", [], ["mjölkchoklad"]),
+    ("komjölksproteinallergi", ["mjolk"], []), ("Komjölksallergi", ["mjolk"], []), ("mjölkfritt", ["mjolk"], []),
+    ("nötallergi", ["notter"], []), ("nötkött", [], ["nötkött"]), ("hönsägg", ["agg"], []), ("komælkeallergi", ["mjolk"], []),
+    ("svaveldioxid och sulfit", ["sulfit"], []), ("milk protein allergy", ["mjolk"], []),
+    # Flera saker i samma fält.
+    ("mjölk och ägg", ["agg", "mjolk"], []), ("gluten & laktos", ["gluten", "laktos"], []),
+    ("ägg/soja; lök.", ["agg", "soja"], ["lök"]), ("allergisk mot nötter eller kiwi", ["notter"], ["kiwi"]),
+    ("inga räkor", [], ["räkor"]),
+    # Annars letar appen efter hela ordet, och det står aldrig i ett recept.
+    ("kiwiallergi, Kiwi", [], ["kiwi"]), ("morotsallergi", [], ["morot"]), ("citrusallergi", [], ["citrus"]),
+    ("kiwi utan skal", [], ["kiwi utan skal"])])
 def test_allergies_written_as_text_get_the_whole_check(client, lager, words, allergens, other):
     prepare(client, other_allergies=words)
     saved = lager.value("installningar")
     assert (saved["allergens"], saved["other_allergies"]) == (allergens, other)
+
+
+def test_a_word_the_app_does_not_know_is_pointed_out(client):
+    """Ett felstavat ord hittas aldrig i recepten, och det märks inte förrän någon har ätit."""
+    prepare(client)
+    form = {**FORM, "allergens": []}
+    page = client.post("/installningar", data={**form, "other_allergies": "kiwi, mjök"})
+    assert "Appen känner inte igen det här: mjök." in page.text and "Sparat." in page.text
+    assert "mjök." in client.get("/installningar").text
+    # Nästa gång är ordet redan påpekat, och vanliga råvaror behöver ingen varning.
+    for words in ("kiwi, mjök", "kiwi, röd paprika, griskött, choklad"):
+        assert client.post("/installningar", data={**form, "other_allergies": words}).url.path == "/", words
+
+
+def test_an_allergy_saved_as_text_stops_the_dish_after_the_update(client, app, fake_ai, lager):
+    """Den som skrev så här innan appen förstod det ska inte behöva spara om."""
+    prepare(client, days="1")
+    lager.set("installningar", {**lager.value("installningar"), "other_allergies": ["mjölk och ägg", "komjölksallergi"]})
+    family = installningar.load(lager)
+    assert (family["allergens"], family["other_allergies"]) == (["agg", "mjolk"], [])
+    fake_ai.answers = [[dish("1-middag", "Gratäng", ingredient("vispgrädde", 3, "ml"))]] * 3
+    assert "vispgrädde (mjölk)" in plan(client, app)
 
 
 def test_text_saved_by_an_older_version_is_understood(client, app, lager):

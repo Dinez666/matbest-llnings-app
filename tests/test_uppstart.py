@@ -21,12 +21,13 @@ def test_guide_goes_through_every_step(visitor):
         if number < len(SETUP):
             assert f'href="{SETUP[number][1]}"' in text
     # Att spara familjen och butiken leder vidare till nästa steg.
-    assert visitor.post("/installningar", data=FORM).url.path == "/butik"
+    family = {**FORM, "other_allergies": "kiwi"}
+    assert visitor.post("/installningar", data=family).url.path == "/butik"
     visitor.get("/butik?q=75320")
     assert visitor.post("/butik", data={"butik": "willys:1001"}).url.path == "/kopplingar"
     assert visitor.post("/uppstart", data={"gor": "klar"}).url.path == "/"
     assert "Steg" not in visitor.get("/nycklar").text
-    assert visitor.post("/installningar", data=FORM).url.path == "/"
+    assert visitor.post("/installningar", data=family).url.path == "/"
 
 
 def test_guide_can_be_skipped_and_run_again(visitor, lager):

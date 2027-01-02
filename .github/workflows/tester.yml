@@ -40,7 +40,10 @@ jobs:
           docker run --rm matbest-llnings-app-matapp cat unraid.xml | cmp - unraid/matbestallning.xml
       - name: Starta som Home Assistant gör, och flytta dit ett konto
         run: |
-          curl --fail --silent --show-error -o /dev/null -d namn=Anna -d losenord=hemligt-ord -d igen=hemligt-ord http://127.0.0.1:1356/start
+          curl --fail --silent --show-error -o /dev/null -c /tmp/inloggad -d namn=Anna -d losenord=hemligt-ord -d igen=hemligt-ord http://127.0.0.1:1356/start
+          # Kalenderlänken är krypterad med hemlig.nyckel, så den är bara densamma om båda filerna har följt med.
+          link() { curl --fail --silent -b /tmp/inloggad "$1/kopplingar" | grep -o 'kalender/[^"]*ics'; }
+          before=$(link http://127.0.0.1:1356)
           docker compose stop
           sudo install -d /tmp/ha /tmp/ha-import
           echo '{"proxyadress": "172.30.33.0/24"}' | sudo tee /tmp/ha/options.json
@@ -48,7 +51,7 @@ jobs:
           docker run -d --name ha --init -p 1358:8000 -v /tmp/ha:/data -v /tmp/ha-import:/import:ro matbest-llnings-app-matapp
           timeout 60 sh -c 'until curl --fail --silent http://127.0.0.1:1358/halsa; do sleep 1; done'
           docker logs ha | grep "Databasen är importerad"
-          curl --silent -o /dev/null -w '%{redirect_url}' -d namn=Anna -d losenord=hemligt-ord http://127.0.0.1:1358/logga-in | grep -x http://127.0.0.1:1358/
+          test "$(link http://127.0.0.1:1358)" = "$before"
       - if: failure()
         run: docker compose logs; docker logs unraid; docker logs ha
 

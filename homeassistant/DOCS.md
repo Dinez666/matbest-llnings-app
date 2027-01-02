@@ -4,8 +4,9 @@ Appen körs i Home Assistant i stället för i Docker eller Unraid. Den öppnas 
 egen adress, `http://<home-assistants-ip>:1356`, och har egna konton. Den syns inte i
 Home Assistants sidomeny.
 
-Det kräver Home Assistant OS på en vanlig dator (amd64). Raspberry Pi och Home
-Assistant Green fungerar inte än.
+Det kräver Home Assistant OS, på en vanlig dator, Raspberry Pi 4 eller 5, Home Assistant
+Green eller något annat med 64-bitars system. Home Assistant Container har inga appar,
+så använd [Docker](https://github.com/Dinez666/matbest-llnings-app#kom-igång) där.
 
 ## Installera
 

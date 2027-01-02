@@ -9,8 +9,10 @@ python -m pytest
 ruff check .
 ```
 
+Bygg och starta appen från koden med `docker compose up -d --build`.
+
 GitHub kör samma sak vid varje ändring, letar efter kända sårbarheter i
-beroendena och ser att containern går att bygga och starta. Går allt igenom i
+beroendena och ser att containern går att bygga och starta på både amd64 och arm64. Går allt igenom i
 `main` läggs containern upp på `ghcr.io/dinez666/matbestallning-app`, där Unraid
 och Home Assistant hämtar den.
 
@@ -30,6 +32,7 @@ Höj den i samma ändring som något i appen ändras, och skriv vad som är nytt
 | `app/lander.py` | Länderna och vilken priskälla de har |
 | `app/sprak.py`, `app/oversattningar/` | Språken. Den svenska texten är nyckeln, och testerna säger till om en översättning saknas |
 | `app/templates/`, `app/static/` | Mallar, utseende och skript |
+| `docker/` | Den färdiga containern med Docker Compose, som i README |
 | `unraid/` | Mallen för Unraid och guiden till den |
 | `homeassistant/`, `repository.yaml` | Tillägget för Home Assistant och guiden till det |
 

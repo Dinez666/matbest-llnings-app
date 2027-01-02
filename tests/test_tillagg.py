@@ -1,4 +1,4 @@
-"""Tillägget för Home Assistant: att filerna stämmer med appen och att en gammal databas kan flyttas dit."""
+"""De färdiga containrarna och tillägget för Home Assistant: att filerna stämmer med appen och att en gammal databas kan flyttas dit."""
 
 import json
 import os
@@ -42,6 +42,20 @@ def test_home_assistant_gets_the_app_that_github_builds():
     assert f"IMAGE: {setting('image')}:latest\n" in workflow
     assert re.fullmatch(r"\d+\.\d+\.\d+", setting("version"))
     assert f"## {setting('version')}\n" in (ROOT / "homeassistant/CHANGELOG.md").read_text("utf-8")
+
+
+def test_raspberry_pi_gets_its_own_build():
+    workflow = (ROOT / ".github/workflows/tester.yml").read_text("utf-8")
+    assert "arch:\n  - amd64\n  - aarch64\n" in CONFIG and "--platform linux/amd64,linux/arm64 " in workflow
+
+
+def test_ready_made_docker_is_like_the_one_built_from_code():
+    ready = (ROOT / "docker/compose.yaml").read_text("utf-8")
+    built = (ROOT / "compose.yaml").read_text("utf-8")
+    assert f"    image: {setting('image')}:latest\n" in ready
+    for line in ('      - "${PORT:-1356}:8000"', '      - "${DATAMAPP:-./data}:/data"', '      - "host.docker.internal:host-gateway"',
+                 "    restart: unless-stopped"):
+        assert line in ready and line in built
 
 
 def test_port_and_folders_are_the_ones_the_app_uses():

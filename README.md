@@ -2,8 +2,8 @@
 
 En app som planerar familjens mat. Den föreslår veckans måltider utifrån
 erbjudandena i er butik, köket ni har och era allergier, och gör recept och en
-inköpslista med priser. Den fungerar med butiker i Sverige och Danmark, körs i
-Docker hemma hos er och öppnas i mobilen.
+inköpslista med priser. Den fungerar med butiker i Sverige och Danmark, körs
+hemma hos er i Docker eller Home Assistant och öppnas i mobilen.
 
 [Butiker och länder](#butiker-och-länder) · [Kom igång](#kom-igång) · [Funktioner](#funktioner) ·
 [Inställningar](#inställningar) · [Uppdatera](#uppdatera) · [Läs mer](#läs-mer)
@@ -57,27 +57,45 @@ butikens språk.
 
 Du behöver:
 
-- [Docker](https://docs.docker.com/get-started/get-docker/) på en dator eller server hemma
+- Docker eller Home Assistant OS, på en dator, en server eller en Raspberry Pi med 64-bitars system
 - en gratis nyckel som ger butiker och priser: från [Primat](https://primat.nu/konto)
   för svenska butiker eller [Prej](https://prej.dk/api) för danska
 - en AI: Claude, OpenAI, Gemini eller en egen modell i [Ollama](https://ollama.com).
   Leverantörerna tar normalt betalt per användning, och ett abonnemang på deras
   chattapp räcker inte.
 
+Det finns två sätt att installera. Appen är densamma.
+
+### Med Docker
+
+Installera [Docker](https://docs.docker.com/get-started/get-docker/) och kör:
+
 ```sh
-git clone https://github.com/Dinez666/matbest-llnings-app.git
-cd matbest-llnings-app
-docker compose up -d --build
+mkdir matbestallning
+cd matbestallning
+curl -O https://raw.githubusercontent.com/Dinez666/matbest-llnings-app/main/docker/compose.yaml
+docker compose up -d
 ```
+
+Allt ni sparar hamnar i mappen `data` där. Kör ni Unraid finns
+[en färdig mall](unraid/README.md) i stället.
+
+### I Home Assistant
+
+Kör ni Home Assistant OS, till exempel på Home Assistant Green eller en Raspberry Pi,
+installerar ni appen från appbutiken. Lägg till den här adressen under Repositories:
+
+```text
+https://github.com/Dinez666/matbest-llnings-app
+```
+
+[Guiden](homeassistant/DOCS.md) visar alla steg, och hur ni flyttar dit det ni redan har.
+
+### Första gången
 
 Öppna `http://<datorns-ip>:1356` på samma nätverk och skapa ett konto direkt. Det
 första kontot blir administratör. Sedan hjälper en guide er med nycklar, familj
 och butik.
-
-Det finns två andra sätt att installera, om de passar er bättre:
-
-- **Unraid:** [en färdig mall](unraid/README.md)
-- **Home Assistant OS:** [ett tillägg](homeassistant/DOCS.md), med flytt av det ni redan har
 
 **Använd appen bara på hemmanätet.** Öppna den inte mot internet, för den skickar
 lösenord okrypterat om den inte ligger bakom en proxy med https.
@@ -187,17 +205,24 @@ familjemedlem ser veckan, handlar, lagar och ger omdömen.
 **På hemskärmen.** På iPhone visar knappen hur ni gör. På Android installeras appen
 direkt om adressen har https, annars blir ikonen en genväg till webbläsaren.
 
-Port, datamapp och proxy ställs in i filen `.env`, se
-[Installation och drift](docs/drift.md#docker-och-portar).
+Med Docker ställs port, datamapp och proxy in i filen `.env`, se
+[Installation och drift](docs/drift.md#docker-och-portar). I Home Assistant finns porten
+och proxyn på appens sida.
 
 ## Uppdatera
 
+**Med Docker**, från mappen `matbestallning`:
+
 ```sh
-./uppdatera.sh
+docker compose pull
+docker compose up -d
 ```
 
-I Windows kör du `git pull` och `docker compose up -d --build` i stället. Allt ni
-har sparat finns kvar.
+Hämtade ni koden med `git clone` kör ni `./uppdatera.sh` i den mappen i stället.
+
+**I Home Assistant** visas uppdateringen under Inställningar.
+
+Allt ni har sparat finns kvar.
 
 ## Läs mer
 

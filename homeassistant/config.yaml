@@ -7,6 +7,7 @@ url: https://github.com/Dinez666/matbest-llnings-app
 image: ghcr.io/dinez666/matbestallning-app
 arch:
   - amd64
+  - aarch64
 ports:
   8000/tcp: 1356
 ports_description:

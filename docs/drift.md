@@ -30,7 +30,7 @@ porten, så byt den i Home Assistant.
 `9925`), Home Assistant (`8123`) och Ollama (`11434`), om ni använder dem. Ingen port behöver öppnas i
 routern.
 
-**Vanliga kommandon**, från mappen `matbest-llnings-app`:
+**Vanliga kommandon**, från mappen med `compose.yaml`:
 
 | Vad | Kommando |
 | --- | --- |
@@ -45,12 +45,17 @@ routern.
 ## Uppdatera
 
 ```sh
-./uppdatera.sh
+docker compose pull
+docker compose up -d
 ```
 
+Hämtade ni koden med `git clone` och bygger appen själva kör ni `./uppdatera.sh` i stället.
 Skriptet kör `git pull` och `docker compose up -d --build`. I Windows kör du de
 två kommandona själv. Databasen finns kvar och kopieras innan den nya versionen
 startar.
+
+**Byta från egen kod till den färdiga containern.** Kör `docker compose down` i den gamla
+mappen, flytta mappen `data` och `.env`, om den finns, till den nya mappen och starta där.
 
 ## Databasen
 

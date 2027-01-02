@@ -115,3 +115,7 @@ Docker kan ni skriva hela nätet, till exempel `172.18.0.0/16`. Då märks
 inloggningskakan som säker, kalenderlänken börjar med https och spärren mot
 lösenordsgissning ser vem som försöker. Proxyn ska skicka vidare `Host`,
 `X-Forwarded-For` och `X-Forwarded-Proto`.
+
+**På hemskärmen.** Under Mer finns knappen Lägg till på hemskärmen. På iPhone
+fungerar den på alla adresser. På Android öppnas appen i ett eget fönster bara
+om adressen har https. Annars blir ikonen en genväg till webbläsaren.

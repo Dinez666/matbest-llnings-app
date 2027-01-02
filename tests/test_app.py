@@ -1,3 +1,5 @@
+import json
+
 import httpx
 import pytest
 from fastapi.testclient import TestClient
@@ -114,3 +116,17 @@ def test_the_amount_at_home_can_be_filled_in_without_a_store(client, lager):
     found, = lager.shopping()
     assert client.post(f"/inkop/{found['id']}/hemma", data={"mangd": "100"}).status_code == 200
     assert lager.shopping()[0]["missing"] == 400
+
+
+def test_everyone_can_put_the_app_on_the_home_screen(client, member):
+    for who in (client, member):
+        text = who.get("/mer").text
+        assert 'id="hemskarm"' in text and "Välj Lägg till på startskärmen" in text and "/static/hemskarm.js" in text
+
+
+def test_the_phone_gets_its_icons_without_logging_in(app):
+    visitor = TestClient(app)
+    manifest = json.loads(visitor.get("/static/manifest.webmanifest").text)
+    assert {"192x192", "512x512"} <= {icon["sizes"] for icon in manifest["icons"]} and manifest["display"] == "standalone"
+    for path in ("/static/ikon-apple.png", *(icon["src"] for icon in manifest["icons"])):
+        assert visitor.get(path).status_code == 200, path

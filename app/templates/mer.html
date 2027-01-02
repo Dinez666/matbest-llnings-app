@@ -33,6 +33,20 @@
   {{ rad("/anvandare", "manage_accounts", _("Användare"), _("Konton och behörigheter")) }}
 {% endif %}
 </ul>
+<section id="hemskarm">
+  <h2>{{ _("Appen på telefonen") }}</h2>
+  <p>{{ _("Lägg en ikon på hemskärmen, så öppnar ni matplaneringen som en app.") }}</p>
+  <div class="skicka"><button type="button" class="svag" aria-controls="hemskarm-steg" hidden>{{ ikon("add") }}{{ _("Lägg till på hemskärmen") }}</button></div>
+  <div id="hemskarm-steg">
+    <div data-telefon="apple"><h3>{{ _("iPhone och iPad") }}</h3>
+      <ol><li>{{ _("Tryck på Dela i webbläsaren. Syns den inte ligger den under knappen med tre punkter.") }}</li><li>{{ _("Välj Lägg till på hemskärmen och tryck på Lägg till.") }}</li></ol></div>
+    <div data-telefon="android"><h3>Android</h3>
+      <ol><li>{{ _("Öppna webbläsarens meny, knappen med tre punkter.") }}</li><li>{{ _("Välj Lägg till på startskärmen eller Installera app.") }}</li></ol>
+      <p class="hjalp" id="utan-https">{{ _("Adressen till appen saknar https. Då blir ikonen en genväg som öppnas i webbläsaren.") }}</p></div>
+    <p class="hjalp">{{ _("Första gången kan ni behöva logga in igen.") }}</p>
+  </div>
+</section>
+<script src="/static/hemskarm.js?v={{ STATIC }}" defer></script>
 {% if can_plan %}
 <section>
   <h2>{{ _("Språk") }}</h2>
